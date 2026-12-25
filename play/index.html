@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lantern Isle memory game</title>
+<meta name="claude:search" content="A 3D strategy game about a floating island town at night, in dark steel with cyan light, where memory is the main resource. Players learn villagers' faces and names, remember spoken orders, stories, bell tunes and lantern paths, then earn coins to build the town. Includes a separate memory check-up with a baseline and progress results. Several players at home, with points, a weekly family board, graphs and tips. In English and Hebrew. Tap or speak answers. Large text, no countdowns. Also: brain training, memory cards, digit span.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Heebo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" aria-hidden="true"></canvas>
+  <div id="tags"></div>
+  <div id="lamps" hidden></div>
+  <div id="chips" aria-hidden="true"><span data-p="eyes"></span><span data-p="ears"></span><span data-p="mouth" class="hot"></span></div>
+</div>
+<header id="hud" hidden></header>
+<main id="panel" class="title" tabindex="-1"></main>
+<nav id="places" hidden></nav>
+<section id="check" tabindex="-1" hidden></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="core.js"></script>
+<script src="content.js"></script>
+<script src="content.he.js"></script>
+<script src="voicemap.js"></script>
+<script src="voicemap.he.js"></script>
+<script src="lang.he.js"></script>
+<script src="i18n.js"></script>
+<script src="store.js"></script>
+<script src="faces.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script src="family.js"></script>
+<script src="progress.js"></script>
+<script src="play.js"></script>
+<script src="checkup.js"></script>
+<script>Game.boot();</script>
+</body>
+</html>

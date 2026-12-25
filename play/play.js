@@ -1,0 +1,239 @@
+// The practice activities. Each one is an async function that ends in Game.finish().
+// Game.expect holds the right answer for the current question, for the automatic play-through test.
+const Play = (() => {
+  const { C, ICON, Sound, Voice, sleep, tap, draw, ask, top, btn, face, rec, save, finish, gains, VILLAGER, panel, $ } = Game;
+  const st = Game.st;
+  const nm = Lang.name;
+  const spread = (list) => C.shuffle(list);
+
+  // Read it or hear it. The one used less often is suggested first.
+  async function readOrHear(title, text, keys, read, hear) {
+    const n = (k) => (st.practice[k] || [0, 0])[1], first = n(keys[1]) < n(keys[0]) ? 'heard' : 'read';
+    const b = { read: btn('read', `${L('Read')}<span>${read}</span>`, first === 'read' ? 'go' : ''), heard: btn('heard', `${L('Listen')}<span>${hear}</span>`, first === 'heard' ? 'go' : '') };
+    return ask(top(title) + `<p>${text}</p><div class="stackup">${first === 'read' ? b.read + b.heard : b.heard + b.read}</div><p class="small">${L('Try both on different days. The Progress page compares them.')}</p>`);
+  }
+
+  // ---------- Village Green: faces and names ----------
+  async function green() {
+    const first = !st.met.length, cap = st.built.includes('guest') ? 16 : 8;
+    const mode = await readOrHear(L('Faces and names'), first ? L('Four villagers have come to say hello. Learn who is who, then find their pairs in the cards.') : L('Match each face with its name in the memory cards.'), ['nameRead', 'nameHeard'], L('Names are written on the cards.'), L('Names are spoken when you turn a card.'));
+    const heard = mode === 'heard';
+    const news = Content.VILLAGERS.filter((v) => !st.met.includes(v.id)).slice(0, first ? 4 : Math.min(cap - st.met.length, st.lv.names > 4 ? 2 : 1)).map((v) => v.id);
+    for (const id of news) {
+      draw(top(L('Someone new')) + face(id) + (heard ? `<div class="ear">${ICON.ear}<span>${st.captions ? nm(id) : L('Listen for the name')}</span></div>` : `<p class="name">${nm(id)}</p>`) + `<p>${L('Say the name aloud once, and look for something about the face that helps it stick.')}</p><div class="row">${heard ? btn('again', L('Hear it again'), '', 'disabled') : ''}${btn('next', L('I will remember'), 'go', heard ? 'disabled' : '')}</div>`);
+      if (heard) { await Sound.say('i_' + id); panel.querySelectorAll('[data-v]').forEach((b) => { b.disabled = false; }); }
+      while ((await tap()).v === 'again') { await Sound.say('n_' + id); }
+    }
+    news.forEach((id) => { st.met.push(id); st.seen[id] = 0; }); save(); World.people(st.met.map((id) => VILLAGER[id]));
+    const old = spread(st.met.filter((id) => !news.includes(id))).sort((a, b) => (st.seen[a] || 0) - (st.seen[b] || 0));
+    const ids = news.concat(old).slice(0, Math.min(8, Math.max(st.lv.names, news.length)));
+    ids.forEach((id) => { st.seen[id] = st.day; });
+
+    const g = C.cardGame(ids), back = ICON.lantern;
+    draw(top(L('Find the pairs')) + `<p id="g-msg" role="status">${L('Turn over two cards. Match a face with its name.')}</p><div class="cards">${g.cards.map((c, i) => `<button class="card" data-v="${i}" aria-label="${L('Card {0}, face down', i + 1)}"><span class="back">${back}</span><span class="front"></span></button>`).join('')}</div>`, 'wide');
+    const grid = panel.querySelector('.cards'), els = [...grid.children];
+    const fit = () => { const flat = innerHeight <= 520, w = panel.clientWidth - 40, h = innerHeight - (flat ? 126 : innerWidth > 760 ? 250 : 230); let best = [0, 4]; for (let c = 2; c <= 8; c++) { const r = Math.ceil(els.length / c), s = Math.min((w - (c - 1) * 10) / c, (h - (r - 1) * 10) / r, 190); if ((flat || els.length % c === 0) && s > best[0]) best = [s, c]; } grid.style.gridTemplateColumns = `repeat(${best[1]}, ${Math.floor(best[0])}px)`; };
+    fit(); addEventListener('resize', fit);
+    Game.cards = g;
+    const msg = (t) => { $('g-msg').textContent = t; };
+    const flip = async (i) => {
+      const c = g.cards[i], el = els[i]; el.disabled = true;
+      el.querySelector('.front').innerHTML = c.kind === 'face' ? Faces.portrait(VILLAGER[c.id]) : heard && !st.captions ? ICON.ear : nm(c.id);
+      el.classList.add('up'); el.setAttribute('aria-label', `${L('Card {0}', i + 1)}, ${c.kind === 'face' ? L('a face') : heard ? L('a spoken name') : nm(c.id)}`);
+      if (c.kind === 'name' && heard) await Sound.say('n_' + c.id); else await sleep(260);
+    };
+    while (!g.done) {
+      const a = +(await tap()).v; await flip(a);
+      const b = +(await tap()).v; await flip(b);
+      if (g.turn(a, b).match) { [a, b].forEach((i) => els[i].classList.add('gone')); Sound.good(); msg(heard ? L('That is a pair.') : L('That is a pair. This is {0}.', nm(g.cards[a].id))); await sleep(500); }
+      else { msg(L(g.cards[a].kind === g.cards[b].kind ? 'You need one face and one name.' : 'Not a pair. Take a good look.')); await sleep(1900); [a, b].forEach((i) => { els[i].classList.remove('up'); els[i].disabled = false; els[i].setAttribute('aria-label', L('Card {0}, face down', i + 1)); }); await sleep(250); [a, b].forEach((i) => { if (!g.cards[i].gone) els[i].querySelector('.front').innerHTML = ''; }); }
+    }
+    removeEventListener('resize', fit); await sleep(700);
+
+    // Saying a name from memory is harder than picking it from a list, so it pays more and is scored on its own.
+    const quiz = news.concat(spread(ids.filter((id) => !news.includes(id)))).slice(0, 4), all = Content.VILLAGERS.map((x) => x.id);
+    let hits = 0, picked = 0, pickHits = 0, spoken = 0, spokenHits = 0;
+    for (const id of spread(quiz)) {
+      Game.expect = id; const head = top(L('Who is waving goodbye?')) + face(id); let v = null, aloud = false;
+      if (Voice.on && (await ask(head + `<div class="stackup">${Voice.mic(L('Say the name<span>3 coins if you remember it.</span>'))}${btn('pick', L('Pick from a list<span>2 coins if you get it right.</span>'))}</div>`)) === 'mic') {
+        v = await Voice.answer(head, (t) => C.heardName(t, all, Lang.code), nm, L('Pick from a list')); aloud = v !== null;
+      }
+      if (v === null) { const opts = spread([id, ...spread(st.met.filter((x) => x !== id)).slice(0, 3)]); v = await ask(head + `<div class="picks">${opts.map((o) => btn(o, nm(o))).join('')}</div>`); }
+      const ok = v === id; hits += ok; if (aloud) { spoken++; spokenHits += ok; } else { picked++; pickHits += ok; }
+      ok ? Sound.good() : Sound.bad();
+      await ask(top(ok ? L('Yes, that is {0}', nm(id)) : L('This is {0}', nm(id))) + face(id) + (ok ? '' : `<p class="no">${L('You said {0}. Take another look at {1}.', nm(v), nm(id))}</p>`) + btn('ok', L('Next'), 'go'));
+    }
+    if (picked && !(heard && st.captions)) rec(heard ? 'nameHeard' : 'nameRead', pickHits, picked);
+    if (spoken) rec('nameSaid', spokenHits, spoken);
+    st.lv.names = C.level(st.lv.names, g.slips <= 1 && hits === quiz.length ? 1 : g.slips > ids.length ? 0 : 0.7, 3, 8);
+    await finish('green', ids.length * 2 + hits * 2 + spokenHits, [[L('Pairs found'), ids.length], [L('Cards you had seen but missed'), g.slips], [L('Names remembered at the end'), L('{0} of {1}', hits, quiz.length)]], '', [hits / quiz.length * 0.7 + Math.max(0, 1 - g.slips / ids.length) * 0.3, Math.round((hits / quiz.length) * 100)]);
+  }
+
+  // ---------- A small job that keeps the mind busy ----------
+  async function busy(n, why) {
+    const food = ['bread', 'honey', 'apples'];
+    await ask(top(L('A quick job first')) + `<p>${why}</p><p>${L('Sort {0} parcels into food and not food.', n)}</p>` + btn('ok', L('Start sorting'), 'go'));
+    let prev = '';
+    for (let i = 0; i < n; i++) {
+      const g = spread(C.GOODS.filter((x) => x !== prev))[0]; prev = g;
+      for (Game.expect = food.includes(g) ? 'food' : 'not'; ;) {
+        const v = await ask(top(L('Parcel {0} of {1}', i + 1, n)) + `<div class="face icon">${ICON[g]}</div><div class="two">${btn('food', L('Food'))}${btn('not', L('Not food'))}</div>`);
+        if (v === Game.expect) break; Sound.bad();
+      }
+    }
+  }
+
+  // ---------- Market: spoken orders ----------
+  async function market() {
+    const L0 = Math.min(st.lv.orders, st.met.length), sizes = [...new Set([L0 - 1, L0, L0 + 1].map((n) => Math.max(2, Math.min(st.met.length, 8, n))))];
+    const names = sizes.length === 3 ? ['Safe', 'Steady', 'Bold'] : ['Safe', 'Bold'], pays = sizes.length === 3 ? [4, 5, 7] : [4, 6], extra = st.built.includes('workshop') ? 1 : 0;
+    const k = +(await ask(top(L('How many orders will you take?')) + `<p>${L('Villagers will tell you what to send and where. You deliver from memory, so more orders pay better but are harder to hold. A delivery that is completely wrong costs 1 coin.')}</p><div class="stackup">${sizes.map((n, i) => btn(i, `${L(names[i])}: ${Lang.count(n, 'order')}<span>${L('{0} coins for each one you get right', pays[i] + extra)}</span>`, i === sizes.length - 2 ? 'go' : '')).join('')}</div>`));
+    const n = sizes[k], full = pays[k] + extra, list = C.orders(n, st.met), noted = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], clip = `o_${VILLAGER[o.who].v}_${o.good}_${o.place}`, words = Lang.order(o); let again = 1;
+      const show = (busyNow) => draw(top(L('Order {0} of {1}', i + 1, n)) + face(o.who) + `<div class="ear">${ICON.ear}<span>${noted.has(i) || st.captions ? words : L('{0} is asking for something', nm(o.who))}</span></div><div class="row">${btn('again', L(again ? 'Hear it again' : 'Heard twice'), '', busyNow || !again ? 'disabled' : '')}${btn('note', noted.has(i) ? L('Written down') : L('Write a note ({0} left)', st.notes), '', busyNow || noted.has(i) || !st.notes ? 'disabled' : '')}${btn('next', L(i + 1 < n ? 'Next villager' : 'That is everyone'), 'go', busyNow ? 'disabled' : '')}</div>`);
+      show(true); await sleep(500); await Sound.say(clip); show(false);
+      for (let v; (v = (await tap()).v) !== 'next';) { if (v === 'again') { again--; show(true); await Sound.say(clip); } if (v === 'note') { noted.add(i); st.notes--; save(); } show(false); }
+    }
+    await busy(6, L('The carts are being loaded. Keep the orders in mind.'));
+    let sum = 0, right = 0, marks = 0; const turns = spread(list.map((_, i) => i));
+    for (let q = 0; q < turns.length; q++) {
+      const i = turns[q], o = list[i], note = noted.has(i) ? `<p class="note">${Lang.order(o)}</p>` : '';
+      Game.expect = o.good; Game.order = o; let good = null, place = null;
+      const head = top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for, and where should it go?', nm(o.who))}</h3>`;
+      if (Voice.on && (await ask(head + `<div class="stackup">${Voice.mic(L('Say the order'))}${btn('pick', L('Choose from a list'))}</div>`)) === 'mic') {
+        const r = await Voice.answer(head, (t) => { const x = C.heardOrder(t, Lang.code); return x.good && x.place ? x : null; }, Lang.order, L('Choose from a list'));
+        if (r) ({ good, place } = r);
+      }
+      if (!good) good = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for?', nm(o.who))}</h3><div class="picks">${C.GOODS.map((g) => btn(g, ICON[g] + Lang.good(g))).join('')}</div>`);
+      Game.expect = o.place;
+      if (!place) place = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('Where should the {0} go?', Lang.good(good))}</h3><div class="picks">${C.PLACES.map((p) => btn(p, Lang.place(p))).join('')}</div>`);
+      const got = C.pay(o, good, place, full), ok = got === full; sum += got; right += ok; marks += ok ? 1 : got > 0 ? 0.5 : 0;
+      ok ? Sound.good() : Sound.bad(); if (ok) World.send(o.place);
+      await ask(top(L(ok ? 'Delivered' : got > 0 ? 'Half right' : 'Not quite')) + face(o.who) + `<p class="${ok ? 'yes' : 'no'}">${L('{0} asked for: {1}.', nm(o.who), Lang.order(o))}</p>` + btn('ok', L(q + 1 < n ? 'Next delivery' : 'Finish'), 'go'));
+    }
+    rec('orders', right, n);
+    const sc = right / n; if (n >= st.lv.orders || sc < 0.5) st.lv.orders = C.level(st.lv.orders, sc, 2, 7);
+    await finish('market', Math.max(0, sum), [[L('Orders exactly right'), L('{0} of {1}', right, n)], [L('Notes used'), noted.size]], '', [marks / L0, right]);
+  }
+
+  // ---------- Sky Dock: lantern paths (eyes only, no sound) ----------
+  async function dock() {
+    const box = $('lamps'); draw(top(L('Guide the airships in')) + `<p id="l-msg" role="status">${L('Lanterns will light up one at a time. When they stop, tap them in the same order.')}</p><div class="row">${btn('ok', L('Show me the first path'), 'go')}</div>`, 'low'); World.time(1);
+    box.hidden = false; box.className = World.ok ? '' : 'plain';
+    box.innerHTML = World.LAMPS.map((_, i) => `<button data-v="${i}" aria-label="${L('Lantern {0}', i + 1)}" disabled></button>`).join('');
+    const els = [...box.children], put = () => els.forEach((b, i) => { const p = World.lampAt(i); b.style.left = p[0] + 'px'; b.style.top = p[1] + 'px'; }); put(); addEventListener('resize', put);
+    const light = (i, on) => { els[i].classList.toggle('lit', on); World.lamp(i, on); };
+    const show = async (p) => { for (const i of p) { light(i, true); await sleep(750); light(i, false); await sleep(300); } };
+    await tap();
+    const say = (t) => { draw(`<p id="l-msg" role="status" style="font-size:21px"><b>${t}</b></p>`, 'low'); }; let ships = 0, sum = 0, best = 0, part = 0;
+    try {
+      for (let r = 0; r < 3; r++) {
+        const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; say(L('Airship {0} of 3. Watch the lanterns.', r + 1)); await sleep(1100); await show(p);
+        say(L('Hold it in mind.')); await sleep(2000); say(L('Your turn. Tap {0} lanterns in the same order.', p.length)); els.forEach((b) => { b.disabled = false; });
+        let ok = true, k = 0;
+        for (const i of p) { Game.expect = String(i); const v = +(await tap(box)).v; light(v, true); setTimeout(() => light(v, false), 350); if (v !== i) { ok = false; break; } k++; await sleep(120); }
+        els.forEach((b) => { b.disabled = true; }); part += ok ? 1 : (k / p.length) * 0.6;
+        if (ok) { ships++; sum += p.length + 1 + extra; best = Math.max(best, p.length); Sound.good(); World.arrive(); say(L('Safely home.')); st.lv.lamps = C.level(st.lv.lamps, 1, 2, 9); await sleep(1900); }
+        else { Sound.bad(); say(L('That one drifted off course. This was the path.')); await sleep(1300); await show(p); st.lv.lamps = C.level(st.lv.lamps, 0, 2, 9); await sleep(700); }
+        save();
+      }
+    } finally { removeEventListener('resize', put); box.hidden = true; World.time(1 - st.turns / Game.maxTurns()); }
+    rec('lamps', ships, 3); World.go('dock');
+    await finish('dock', sum + 2, [[L('Airships guided in'), L('{0} of {1}', ships, 3)], [L('Longest path'), best ? Lang.count(best, 'lantern') : L('None this time')]], '', [part / 3, best]);
+  }
+
+  // ---------- Bell Tower: tunes (ears only, nothing lights up) ----------
+  async function bell() {
+    const NAME = ['Deep', 'Low', 'Middle', 'High'];
+    const art = (s) => `<svg viewBox="0 0 100 100" style="width:${s}%"><defs><linearGradient id="bl"><stop offset="0" stop-color="#e9f0f4"/><stop offset=".35" stop-color="#94a3ad"/><stop offset=".75" stop-color="#39444c"/><stop offset="1" stop-color="#3fe0f5"/></linearGradient></defs><path d="M50 6a7 7 0 0 1 7 8c18 5 22 22 23 42l8 16H12l8-16c1-20 5-37 23-42a7 7 0 0 1 7-8z" fill="url(#bl)"/><circle cx="50" cy="82" r="8" fill="#94a3ad"/></svg>`;
+    const bells = (off) => `<div class="bells" dir="ltr">${NAME.map((c, i) => btn(i, art(100 - i * 14) + L(c), '', off ? 'disabled' : '')).join('')}</div>`;
+    draw(top(L('Remember the tune')) + `<p>${L('Tap the bells to hear them. When you know them, listen to a tune and play it back.')}</p>${bells()}${btn('go', L('I know the bells'), 'go')}`);
+    const ring = (i) => { Sound.bell(i); const b = panel.querySelectorAll('.bells button')[i]; if (b) { b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 260); } };
+    for (let v; (v = (await tap()).v) !== 'go';) ring(+v);
+    let good = 0, sum = 0, best = 0, part = 0;
+    for (let r = 0; r < 3; r++) {
+      const t = []; while (t.length < st.lv.bells) { const x = Math.floor(Math.random() * 4); if (t.length < 2 || x !== t[t.length - 1] || x !== t[t.length - 2]) t.push(x); }
+      const play = async () => { for (const i of t) { Sound.bell(i); await sleep(800); } };
+      draw(top(L('Tune {0} of 3', r + 1)) + `<div class="ear">${ICON.ear}<span>${L('Listen')}</span></div>${bells(true)}`); await sleep(900); await play(); await sleep(900);
+      draw(top(L('Tune {0} of 3', r + 1)) + `<p><b>${L('Your turn.')}</b>${L(' Play {0} bells in the same order.', t.length)}</p>${bells()}`);
+      let ok = true, k = 0; for (const i of t) { Game.expect = String(i); const v = +(await tap()).v; ring(v); if (v !== i) { ok = false; break; } k++; } part += ok ? 1 : (k / t.length) * 0.6; await sleep(900);
+      if (ok) { good++; sum += t.length + 2; best = Math.max(best, t.length); }
+      st.lv.bells = C.level(st.lv.bells, ok ? 1 : 0, 2, 9); save();
+      if (!ok) { draw(top(L('Not that one')) + `<p>${L('Here is how it went.')}</p>${bells(true)}`); for (const i of t) { ring(i); await sleep(800); } } else { Sound.good(); draw(top(L('That is the tune')) + bells(true)); }
+      await sleep(1100);
+    }
+    rec('bells', good, 3);
+    await finish('bell', sum + 2, [[L('Tunes played back'), L('{0} of {1}', good, 3)], [L('Longest tune'), best ? Lang.count(best, 'bell') : L('None this time')]], '', [part / 3, best]);
+  }
+
+  // ---------- Inn: stories and conversations, read or heard now and asked about in the evening ----------
+  const talk = (t) => `<div class="talk">${t.say.map(([w, x]) => `<p><span class="mini">${Faces.portrait(VILLAGER[w])}</span><span><b>${nm(w)}</b>${x}</span></p>`).join('')}</div>`;
+  const text = (t) => (t.kind === 'story' ? `<p class="story">${t.say[0][1]}</p>` : talk(t));
+  async function inn() {
+    const t = Lang.tales.slice().sort((a, b) => (st.tales[a.id] || 0) - (st.tales[b.id] || 0))[0], story = t.kind === 'story';
+    const mode = await readOrHear(L(story ? 'A story by the fire' : 'Two neighbors talking'), `${story ? L('The innkeeper has a story called “{0}”.', t.title) : L('You overhear a conversation called “{0}”.', t.title)} ${L('Take it in now. You will be asked about it this evening.')}`, ['taleRead', 'taleHeard'], L('Read it once, at your own pace.'), L('Close your eyes if you like. You can hear it twice.'));
+    if (mode === 'read') await ask(top(t.title) + text(t) + btn('ok', L('I have read it'), 'go'), 'wide');
+    else {
+      let left = 1;
+      const show = (on) => draw(top(t.title) + `<div class="ear">${ICON.ear}<span>${L(on ? 'Listen' : 'That was the end')}</span></div>${st.captions ? text(t) : ''}<div class="row">${btn('again', L(left ? 'Hear it once more' : 'Heard twice'), '', on || !left ? 'disabled' : '')}${btn('ok', L('I will remember'), 'go', on ? 'disabled' : '')}</div>`);
+      show(true); await sleep(600); await Sound.tale(t.id); show(false);
+      while ((await tap()).v === 'again') { left--; show(true); await Sound.tale(t.id); show(false); }
+    }
+    st.tales[t.id] = (st.tales[t.id] || 0) + 1; st.innDay = st.day; st.pending.push({ id: t.id, mode: mode === 'heard' && st.captions ? 'both' : mode }); save();
+    await finish('inn', 3, [[L(story ? 'Story' : 'Conversation'), t.title]], L('Keep it in mind. The innkeeper will ask four questions this evening, and each right answer earns 3 coins.'));
+  }
+
+  // ---------- Evening ----------
+  async function evening() {
+    World.time(1); World.go(st.pending.length ? 'inn' : 'hub');
+    while (st.pending.length) {
+      const p = st.pending[0], t = Lang.tales.find((x) => x.id === p.id);
+      if (st.lastPlace === 'inn') await busy(8, L('The innkeeper needs a hand before the questions.'));
+      // Telling it back comes first, before the questions can give anything away.
+      let told = null, self = false; const facts = Lang.facts[t.id];
+      if (Voice.on || st.speak) {
+        const head = `<h2>${t.title}</h2><p>${L(t.kind === 'story' ? 'Tell the story back in your own words.' : 'Tell what they said back in your own words.')} ${L('Any order is fine: names, places, numbers, colors, whatever you remember.')}</p>`;
+        // Without dictation (phones, Safari, Firefox) the player still tells it aloud, then ticks what they said.
+        if (!Voice.on) {
+          if ((await ask(head + `<p>${L('Say it out loud, to yourself or to someone with you.')}</p><div class="stackup">${btn('told', L('I told it aloud<span>You will tick what you said. 1 coin for every detail.</span>'), 'go')}${btn('skip', L('Go straight to the questions'))}</div>`)) === 'told') { told = facts.map(() => false); self = true; }
+        } else if ((await ask(head + `<div class="stackup">${Voice.mic(L('Tell it aloud<span>1 coin for every detail.</span>'))}${btn('skip', L('Go straight to the questions'))}</div>`)) === 'mic') {
+          const words = await Voice.hear(head, false, L('Go to the questions')); if (words !== null) { told = C.heardFacts(words, facts, Lang.code); await ask('<h2>' + L('Thank you') + '</h2><p>' + L('Now four questions. After that you will see which details you told.') + '</p>' + btn('ok', L('Go on'), 'go')); }
+        }
+      }
+      let hits = 0;
+      for (let i = 0; i < t.q.length; i++) {
+        const [q, right, ...wrong] = t.q[i]; Game.expect = right;
+        const opts = spread([right, ...wrong]);
+        const v = opts[+(await ask(`<div class="top"><h2>${t.title}</h2></div><p class="small">${L('Question {0} of {1}', i + 1, t.q.length)}</p><h3>${q}</h3><div class="stackup">${opts.map((o, k) => btn(k, o)).join('')}</div>`))];
+        const ok = v === right; hits += ok; ok ? Sound.good() : Sound.bad();
+        await ask(`<div class="top"><h2>${L(ok ? 'That is right' : 'Not quite')}</h2></div><p>${q}</p><p class="${ok ? 'yes' : 'no'}">${right}</p>` + btn('ok', L('Next'), 'go'));
+      }
+      if (p.mode !== 'both') rec(p.mode === 'heard' ? 'taleHeard' : 'taleRead', hits, t.q.length);
+      if (told) {
+        for (let v; v !== 'ok';) {
+          const n = told.filter(Boolean).length;
+          v = await ask(`<h2>${L('You told {0} of {1} details', n, facts.length)}</h2><p>${L(self ? 'Tap every detail you said.' : 'If you said something and it was missed, tap it to add it.')}</p><div class="facts">${facts.map(([f], i) => btn(i, f, told[i] ? 'got' : '', told[i] ? 'disabled' : '')).join('')}</div>` + btn('ok', L('Done'), 'go'), 'wide');
+          if (v !== 'ok') told[+v] = true;
+        }
+        const n = told.filter(Boolean).length; if (!self) rec('taleTold', n, facts.length); st.coins += n; st.earned += n;
+      }
+      st.coins += hits * 3; st.earned += hits * 3; st.pending.shift(); st.lastPlace = '';
+      const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)); save();
+      await ask(top(t.title, false) + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${hits * 3 + (told ? told.filter(Boolean).length : 0)}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}` + btn('ok', L('Go on'), 'go'));
+    }
+    const morning = 1 + (st.built.includes('library') ? 1 : 0), left = 8 - st.built.length;
+    const v = await ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${st.coins}</b></li>${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${L('This is a good place to stop for today. Your island is saved.')}</p>${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}</div>`);
+    if (v === 'next') dawn();
+    Game.hub();
+  }
+  function dawn() {
+    st.day++; st.earned = 0; st.turns = Game.maxTurns(); st.notes = Math.min(6, st.notes + 1 + (st.built.includes('library') ? 1 : 0));
+    if (st.built.includes('orchard')) st.coins += 8;
+    const open = Game.SPOTS.map((s) => s[0]).filter((k) => k !== 'light' && (k !== 'bell' || st.built.includes('bell')));
+    // The places you have left longest pay double, so every kind of memory gets its turn.
+    st.double = spread(open).sort((a, b) => (st.last[a] || 0) - (st.last[b] || 0)).slice(0, st.built.includes('square') ? 2 : 1);
+    save();
+  }
+  return { green, market, dock, bell, inn, evening };
+})();

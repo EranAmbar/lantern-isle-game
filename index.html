@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Lantern Isle: a memory game for people over 50</title>
+<meta name="description" content="Practice short-term memory by eye and by ear on a small floating island. Faces and names, spoken orders, stories, lights and tunes. Free, with no account, in English and Hebrew.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="alternate" hreflang="he" href="he/"><link rel="alternate" hreflang="en" href="./">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Heebo:wght@600&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="meet">
+  <div class="bar"><span class="name">Lantern Isle</span><a href="he/" lang="he" dir="rtl">עברית</a></div>
+  <div class="words">
+    <h1>This is Dora. Keep her name in mind.</h1>
+    <p>At the end of this page you will be asked for it. That is how Lantern Isle works. It is a memory game for people over 50, played by eye and by ear.</p>
+    <div class="row">
+      <a class="go" href="play/?lang=en">Play the game</a>
+      <button class="plain" id="hear" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>Hear her say it</button>
+    </div>
+    <p class="fine">Free, with no account. For phones, tablets and computers.</p>
+    <audio id="voice" src="audio/dora-en.mp3" preload="none"></audio>
+  </div>
+  <img src="img/dora.svg" width="200" height="200" alt="Dora, a woman with white curly hair, glasses and small gold earrings">
+</header>
+<main id="main">
+  <section class="isle">
+    <picture><source media="(max-width: 700px), (max-width: 860px) and (orientation: portrait)" srcset="img/island-tall.webp" width="1600" height="2000"><img src="img/island-wide.webp" width="2400" height="1350" alt="A small town on a floating island at night, with a lighthouse, a windmill, an inn, market stalls and airships" loading="lazy"></picture>
+    <div class="words">
+      <h2>A town built from what you remember</h2>
+      <p>Remember who asked for what, who told which story and which lantern lit up first, and you earn coins. The coins build a library, a bell tower, an orchard and more.</p>
+    </div>
+  </section>
+  <section class="wide">
+    <h2>What you do there</h2>
+    <div class="three">
+      <div><img class="phone" src="img/goodbye-en.webp" width="780" height="1440" loading="lazy" alt="The game shows a neighbor’s face and asks who is waving goodbye, with four names to choose from"><h3>Faces and names</h3><p>You meet new neighbors, and read or hear their names. When they wave goodbye, you say who they are.</p></div>
+      <div><img class="phone" src="img/order-en.webp" width="780" height="1440" loading="lazy" alt="The game says that a neighbor is asking for something, with buttons to hear it again or write a note"><h3>Voices and stories</h3><p>At the market you listen to orders and send them out from memory. At the inn you hear stories and conversations, and in the evening you tell them back aloud.</p></div>
+      <div><img class="phone" src="img/lamps-en.webp" width="780" height="1440" loading="lazy" alt="Nine hanging lanterns, one of them lit, and the words Watch the lanterns"><h3>Lights and tunes</h3><p>Follow the lanterns in order to bring an airship home, or play back a bell tune you have only heard.</p></div>
+    </div>
+  </section>
+  <section class="wide side">
+    <div class="words">
+      <h2>See what changed, and what did not</h2>
+      <p>Three short check-ups on different days find your starting point. After that, one check-up every four weeks shows how many things you can hold in mind, heard and seen, and for how many seconds.</p>
+      <p>The game is careful with good news. It says “Improved” only when two check-ups in a row agree. When nothing changed, it tells you that too.</p>
+    </div>
+    <img class="phone" src="img/check-en.webp" width="780" height="1440" loading="lazy" alt="Example results: each measure with its baseline, its value now, and the words No clear change">
+  </section>
+  <section class="wide side flip">
+    <img class="phone" src="img/board-en.webp" width="780" height="1440" loading="lazy" alt="Example family board with three players, their points this week and a shared goal">
+    <div class="words">
+      <h2>Play against your family, and with them</h2>
+      <p>Practice earns points, and every Sunday the board starts again. There is a first place to win, and a weekly goal that everyone reaches together.</p>
+      <p>Up to four results count each day, so a short game is as good as a long one. The check-up gives no points. Here on the website, the family shares one phone or computer.</p>
+    </div>
+  </section>
+  <section class="wide ask">
+    <h2>Good to know</h2>
+    <dl>
+      <div><dt>Will it improve my memory?</dt><dd>You will probably get better at the things you practice here. Research has not clearly shown that memory games improve memory in daily life, so the game does not promise that.</dd></div>
+      <div><dt>Is it a medical test?</dt><dd>No, it is a game. If your memory worries you, talk to your doctor.</dd></div>
+      <div><dt>Is it hard to use?</dt><dd>The text and buttons are large, and there are no countdown clocks. Three activities make one day on the island, and you can stop after any of them.</dd></div>
+      <div><dt>Do I need sound?</dt><dd>Yes, for the listening activities. If voices are hard to hear, you can show the spoken words on the screen.</dd></div>
+      <div><dt>Where are my results kept?</dt><dd>In the browser you play in, and nowhere else. If you change phones, copy a backup code from Settings. The page loads its fonts from Google and its 3D drawing tools from Cloudflare, so those companies can see that your device asked for them.</dd></div>
+    </dl>
+  </section>
+  <section class="recall" aria-labelledby="q">
+    <img src="img/dora.svg" width="200" height="200" loading="lazy" alt="The woman from the top of the page">
+    <div class="words">
+      <h2 id="q">You met her at the top. What is her name?</h2>
+      <div class="row"><button class="plain" type="button" data-name="nell">Nell</button><button class="plain" type="button" data-name="dora">Dora</button><button class="plain" type="button" data-name="orla">Orla</button></div>
+      <output id="said"></output>
+      <a class="go" href="play/?lang=en">Play the game</a>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Lantern Isle is a game, not a medical test.</p>
+  <p>English voices were made with Kokoro (Apache 2.0). Hebrew voices were made with BlueTTS from the <a href="https://www.openslr.org/141/">LibriTTS-R</a> recordings (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). 3D drawing by three.js.</p>
+</footer>
+</body>
+</html>

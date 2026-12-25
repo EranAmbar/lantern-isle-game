@@ -1,0 +1,315 @@
+// Rules and scoring for Lantern Isle. No page or 3D code here, so it can be tested on its own.
+(function (root) {
+  const GOODS = ['rope', 'bread', 'honey', 'apples', 'cloth', 'lamps'];
+  const PLACES = ['inn', 'mill', 'school', 'docks', 'farm'];
+
+  // Small seeded random generator (mulberry32).
+  function rng(a) {
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(list, r) {
+    r = r || Math.random;
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function digits(len, r) {
+    r = r || Math.random;
+    const d = [];
+    while (d.length < len) {
+      const x = 1 + Math.floor(r() * 9), n = d.length;
+      if (n && x === d[n - 1]) continue;
+      if (n > 1) {
+        const a = d[n - 1] - d[n - 2], b = x - d[n - 1];
+        if (a === b && Math.abs(a) === 1) continue;
+      }
+      d.push(x);
+    }
+    return d;
+  }
+  const path = (len, spots, r) =>
+    shuffle(Array.from({ length: spots }, (_, i) => i), r).slice(0, Math.min(len, spots));
+
+  // One longer after a hit, one shorter after two misses in a row.
+  function staircase(start, trials, min, max) {
+    min = min || 2; max = max || 9;
+    const s = {
+      len: start, trials: [], misses: 0, done: false,
+      add(ok) {
+        s.trials.push({ len: s.len, ok });
+        if (ok) { s.len = Math.min(max, s.len + 1); s.misses = 0; }
+        else if (++s.misses === 2) { s.len = Math.max(min, s.len - 1); s.misses = 0; }
+        s.done = s.trials.length >= trials;
+      },
+    };
+    return s;
+  }
+  // Everything shorter than the shortest list tried counts as known, then add the hit rate at each length.
+  function meanSpan(trials) {
+    const by = {};
+    trials.forEach((t) => { (by[t.len] = by[t.len] || []).push(t.ok ? 1 : 0); });
+    const lens = Object.keys(by).map(Number);
+    return lens.reduce((sum, l) => sum + by[l].reduce((a, b) => a + b, 0) / by[l].length, Math.min(...lens) - 1);
+  }
+
+  const positionScore = (want, got) => want.filter((x, i) => got[i] === x).length / want.length;
+
+  // Seconds until recall drops below 75%, estimated between the tested delays of 2, 10 and 20.
+  function holdTime(byDelay) {
+    const ds = Object.keys(byDelay).map(Number).sort((a, b) => a - b), cut = 0.75;
+    if (byDelay[ds[0]] < cut) return 0;
+    for (let i = 1; i < ds.length; i++) {
+      const a = byDelay[ds[i - 1]], b = byDelay[ds[i]];
+      if (b < cut) return Math.round(ds[i - 1] + ((a - cut) / (a - b)) * (ds[i] - ds[i - 1]));
+    }
+    return ds[ds.length - 1];
+  }
+
+  const median = (a) => {
+    if (!a.length) return null;
+    const s = a.slice().sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+
+  const two = (n) => String(n).padStart(2, '0');
+  const dayKey = (d) => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  function addDays(key, n) {
+    const [y, m, d] = key.split('-').map(Number);
+    return dayKey(new Date(y, m - 1, d + n));
+  }
+  function schedule(sessions, today) {
+    const n = sessions.length;
+    if (!n) return { kind: 'baseline', n: 1, open: true, next: today };
+    const next = addDays(sessions[n - 1].date, n < 3 ? 1 : 28);
+    return { kind: n < 3 ? 'baseline' : 'checkup', n: n + 1, open: today >= next, next };
+  }
+
+  // Smallest change that counts, in each measure's own unit. Chosen by simulating players whose memory
+  // had not changed: with these steps, two check-ups in a row rarely pass by luck alone.
+  const MEASURES = {
+    heard: { step: () => 0.75, better: 1 },
+    seen: { step: () => 0.75, better: 1 },
+    hold: { step: () => 8, better: 1 },
+    faces: { step: () => 3, better: 1 },
+    ans: { step: (b) => Math.max(0.3, b * 0.2), better: -1 },
+  };
+  const ok = (x) => typeof x === 'number' && isFinite(x);
+  function baseline(sessions) {
+    if (sessions.length < 3) return null;
+    const out = { dev: sessions[2].dev };
+    Object.keys(MEASURES).forEach((k) => {
+      const v = [sessions[1][k], sessions[2][k]].filter(ok);
+      out[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    });
+    return out;
+  }
+  function verdicts(sessions) {
+    const base = baseline(sessions), later = sessions.slice(3), out = {};
+    if (!base) return null;
+    Object.keys(MEASURES).forEach((k) => {
+      const m = MEASURES[k], b = base[k], last = later[later.length - 1], prev = later[later.length - 2];
+      const now = last && ok(last[k]) ? last[k] : null;
+      const r = { base: b, now, verdict: 'none' };
+      out[k] = r;
+      if (!ok(b) || now === null) return;
+      if (k === 'ans' && (last.dev !== base.dev || sessions[1].dev !== base.dev)) { r.verdict = 'device'; return; }
+      const side = (s) => {
+        if (!s || !ok(s[k]) || (k === 'ans' && s.dev !== base.dev)) return 0;
+        const d = (s[k] - b) * m.better;
+        return Math.abs(d) + 1e-9 < m.step(b) ? 0 : Math.sign(d);
+      };
+      const a = side(last), c = side(prev);
+      r.verdict = a && a === c ? (a > 0 ? 'up' : 'down') : 'same';
+    });
+    return out;
+  }
+
+  // Face-and-name memory cards. A slip is a miss when the partner had already been turned over.
+  function cardGame(ids, r) {
+    const cards = shuffle(ids.flatMap((id) => [{ id, kind: 'face' }, { id, kind: 'name' }]), r)
+      .map((c) => Object.assign(c, { seen: false, gone: false }));
+    const g = {
+      cards, slips: 0, turns: 0, done: false,
+      turn(i, j) {
+        const a = cards[i], b = cards[j];
+        const partner = cards.find((c) => c.id === a.id && c.kind !== a.kind);
+        const known = partner.seen;
+        const match = a.id === b.id && a.kind !== b.kind;
+        g.turns++;
+        a.seen = b.seen = true;
+        if (match) { a.gone = b.gone = true; g.done = cards.every((c) => c.gone); }
+        else if (known) g.slips++;
+        return { match };
+      },
+    };
+    return g;
+  }
+
+  function orders(n, who, r) {
+    const pairs = shuffle(GOODS.flatMap((good) => PLACES.map((place) => ({ good, place }))), r);
+    const people = shuffle(who, r), out = [];
+    for (const p of pairs) {
+      if (out.length === n || out.length === people.length) break;
+      // Spread the goods and places out before repeating any.
+      if (out.length < GOODS.length && out.some((o) => o.good === p.good)) continue;
+      if (out.length < PLACES.length && out.some((o) => o.place === p.place)) continue;
+      out.push({ who: people[out.length], good: p.good, place: p.place });
+    }
+    for (const p of pairs) {
+      if (out.length >= Math.min(n, people.length)) break;
+      if (!out.some((o) => o.good === p.good && o.place === p.place))
+        out.push({ who: people[out.length], good: p.good, place: p.place });
+    }
+    return out;
+  }
+  function pay(order, good, place, full) {
+    const hits = (order.good === good) + (order.place === place);
+    return hits === 2 ? full : hits === 1 ? Math.floor(full / 2) : -1;
+  }
+  const addCoins = (have, more) => Math.max(0, have + more);
+  function level(now, score, min, max) {
+    const next = score >= 0.99 ? now + 1 : score < 0.5 ? now - 1 : now;
+    return Math.max(min, Math.min(max, next));
+  }
+
+  // ---------- Spoken answers ----------
+  const plain = (t) => String(t).toLowerCase().replace(/\u05be/g, ' ').replace(/[\u0591-\u05c7]/g, '').replace(/[\u2019'"\u05f3\u05f4]/g, '').replace(/[^a-z0-9\u05d0-\u05ea]+/g, ' ').trim();
+  // Hebrew writes "and", "the", "to" and similar small words joined to the next word.
+  const JOINED = '(?:^| )[\u05d5\u05e9\u05d4\u05d1\u05dc\u05de\u05db]{0,3}';
+  const inHebrew = (text, pattern, end) => new RegExp(JOINED + '(?:' + pattern + ')' + (end ? '(?= |$)' : '')).test(text + ' ');
+  // Common ways speech-to-text spells the villagers' names.
+  const SOUNDS = { Orla: 'orla|orlah|ola|orlaugh', Bram: 'bram|brahm|bram s|braham|graham', Tilda: 'tilda|tilde|hilda', Otis: 'otis|otus|oatis', Maeve: 'maeve|mave|maive|may', Hugo: 'hugo|you go', Pearl: 'pearl|perl|purl', Silas: 'silas|silus|cylis|sylas', Ivy: 'ivy|ivey|iv|i v', Rufus: 'rufus|roofus', Nell: 'nell|nel|now|nail|knell', Arlo: 'arlo|carlo|harlow|are low', Greta: 'greta|gretta|gretel', Emil: 'emil|emile|email|a meal|amil', Dora: 'dora|doora|door a', Magnus: 'magnus|magnis|magness' };
+  const has = (text, pattern) => new RegExp('\\b(' + pattern + ')', 'i').test(text);
+  const whole = (text, pattern) => new RegExp('\\b(' + pattern + ')\\b', 'i').test(text);
+  const SOUNDS_HE = { Orla: 'אורלה|אורלא', Bram: 'בראם|ברם|אברם', Tilda: 'טילדה|טילדא|הילדה', Otis: 'אוטיס|אותיס', Maeve: 'מייב|מיב|מייוו|מייבי', Hugo: 'הוגו|יוגו', Pearl: 'פרל|פירל|פנינה', Silas: 'סיילס|סילאס|סיילאס|סיילוס', Ivy: 'אייבי|איבי|אייווי', Rufus: 'רופוס|רופאס|רופוז', Nell: 'נל|נעל|נאל', Arlo: 'ארלו|קרלו|הרלו', Greta: 'גרטה|גרתה|גרטא', Emil: 'אמיל|עמיל|אמילי', Dora: 'דורה|דורא|דורית', Magnus: 'מגנוס|מגנוז|מאגנוס' };
+  // An exact name wins over a sound-alike. The last name said counts, so people can correct themselves.
+  function heardName(text, names, lang) {
+    const t = ' ' + plain(text) + ' ', last = (n, p) => { let at = -1, m; const re = new RegExp(' (?:' + p + ')(?= )', 'g'); while ((m = re.exec(t))) at = m.index; return [n, at]; };
+    const best = (list) => list.filter((x) => x[1] >= 0).sort((a, b) => b[1] - a[1])[0], he = lang === 'he';
+    const exact = (n) => (he ? (SOUNDS_HE[n] || n).split('|')[0] : n.toLowerCase());
+    const hit = best(names.map((n) => last(n, exact(n)))) || best(names.map((n) => last(n, (he ? SOUNDS_HE : SOUNDS)[n] || n.toLowerCase())));
+    return hit ? hit[0] : null;
+  }
+  const GOOD_WORDS = { rope: 'rope|ropes|robe', bread: 'bread|breads|bred', honey: 'honey|hunny', apples: 'apples|apple', cloth: 'cloth|cloths|clothes|cloths', lamps: 'lamps|lamp|lambs' };
+  const PLACE_WORDS = { mill: 'mill|mills|meal|mil', school: 'school|schools', docks: 'docks|dock|ducks', farm: 'farm|farms|form', inn: 'inn|in|end' };
+  const GOOD_WORDS_HE = { rope: 'חבלים|חבל|חבלי', bread: 'לחם|לחמים', honey: 'דבש', apples: 'תפוחים|תפוח|תפוחי', cloth: 'בדים|בד', lamps: 'מנורות|מנורה' };
+  const PLACE_WORDS_HE = { mill: 'טחנה|טחנת', school: 'בית ספר|בית הספר|ספר', docks: 'רציף|רציפים', farm: 'חווה|חוה', inn: 'פונדק' };
+  function heardOrder(text, lang) {
+    const t = plain(text), he = lang === 'he', find = (w) => Object.keys(w).find((k) => (he ? inHebrew(t, w[k], true) : whole(t, w[k]))) || null;
+    return { good: find(he ? GOOD_WORDS_HE : GOOD_WORDS), place: find(he ? PLACE_WORDS_HE : PLACE_WORDS) };
+  }
+  const heardFacts = (text, facts, lang) => { const t = plain(text); return facts.map(([, p]) => !!t && (lang === 'he' ? inHebrew(t, p) : has(t, p))); };
+
+  // ---------- Check-ups are kept apart by language: Hebrew number words are longer, so the same memory holds fewer ----------
+  const mine = (sessions, lang) => sessions.filter((s) => (s.lang || 'en') === lang);
+
+  // ---------- Points: how well you did at your own level, so everyone in a family has a fair chance ----------
+  const TOP = 4, RECORD = 20, EACH = 600;
+  const weekOf = (key) => { const [y, m, d] = key.split('-').map(Number); return addDays(key, -new Date(y, m - 1, d).getDay()); };
+  const pointsFor = (score, record) => Math.round(Math.max(0, Math.min(1, score)) * 100) + (record ? RECORD : 0);
+  // Only the best few results of a day count, so playing all day does not decide the week.
+  const dayPoints = (list) => list.slice().sort((a, b) => b - a).slice(0, TOP).reduce((a, b) => a + b, 0);
+  function weekPoints(pts, week) {
+    let sum = 0, days = 0;
+    for (let i = 0; i < 7; i++) { const l = pts[addDays(week, i)]; if (l && l.length) { sum += dayPoints(l); days++; } }
+    return { sum, days };
+  }
+  // Adds one finished activity. `score` runs from 0 to 1; `value` is what the graphs show, such as the longest path.
+  function addResult(st, today, kind, score, value) {
+    const had = st.top[kind], record = had !== undefined && value > had, points = pointsFor(score, record);
+    st.top[kind] = had === undefined ? value : Math.max(had, value);
+    st.log.push([today, kind, Math.round(Math.max(0, Math.min(1, score)) * 100), value]); if (st.log.length > 600) st.log.splice(0, st.log.length - 600);
+    (st.pts[today] = st.pts[today] || []).push(points);
+    const old = addDays(today, -120); Object.keys(st.pts).forEach((d) => { if (d < old) delete st.pts[d]; });
+    return { points, record };
+  }
+  // What the rest of the family may see of a player. Check-up results only join if the player said so.
+  const KINDS = ['green', 'market', 'dock', 'bell', 'inn'];
+  function card(st, today) {
+    const weeks = {}, best = {}, check = {}, now = weekOf(today);
+    for (let i = 0; i < 8; i++) { const w = addDays(now, -7 * i), p = weekPoints(st.pts || {}, w); if (p.days) weeks[w] = [p.sum, p.days]; }
+    [now, addDays(now, -7)].forEach((w) => { const end = addDays(w, 7), b = {}; (st.log || []).forEach(([d, k, , v]) => { if (d >= w && d < end) b[k] = Math.max(b[k] || 0, v); }); if (Object.keys(b).length) best[w] = b; });
+    if (st.shareCheck) ['en', 'he'].forEach((l) => { const s = mine(st.sessions, l), e = s[s.length - 1]; if (s.length > 1) check[l] = { heard: e.heard, seen: e.seen, hold: e.hold, faces: e.faces }; });
+    return { weeks, best, check };
+  }
+  // Who did best in each place this week. A tie names everyone in it.
+  const champions = (cards, week) => KINDS.map((kind) => {
+    const all = cards.map((c) => [c.name, ((c.best || {})[week] || {})[kind] || 0]), value = Math.max(0, ...all.map((x) => x[1]));
+    return { kind, value, names: value ? all.filter((x) => x[1] === value).map((x) => x[0]) : [] };
+  }).filter((x) => x.value);
+  // People with the same points share a place.
+  function ranking(cards, week) {
+    const rows = cards.map((c) => ({ id: c.id, name: c.name, points: ((c.weeks || {})[week] || [0, 0])[0], days: ((c.weeks || {})[week] || [0, 0])[1] })).sort((a, b) => b.points - a.points || (a.name < b.name ? -1 : 1));
+    rows.forEach((r, i) => { r.place = i && rows[i - 1].points === r.points ? rows[i - 1].place : i + 1; });
+    return { rows, total: rows.reduce((a, r) => a + r.points, 0), goal: Math.max(1, rows.length) * EACH };
+  }
+
+  // Two copies of one player's game, from two devices: the newer one wins, but no check-up, result or point is ever dropped.
+  function merge(a, b) {
+    if (!a || !b) return a || b;
+    // After "Start over" or a restored backup, the older game does not come back.
+    if ((a.born || 0) !== (b.born || 0)) return (a.born || 0) > (b.born || 0) ? a : b;
+    const [x, y] = (a.at || 0) >= (b.at || 0) ? [a, b] : [b, a], out = Object.assign({}, y, x);
+    const join = (p, q, key) => { const seen = new Set(p.map(key)); return p.concat(q.filter((e) => !seen.has(key(e)))); };
+    out.sessions = join(x.sessions || [], y.sessions || [], (s) => s.date + (s.lang || 'en')).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0));
+    out.log = join(x.log || [], y.log || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0)).slice(-600);
+    out.pts = Object.assign({}, y.pts); Object.entries(x.pts || {}).forEach(([d, l]) => { if (!out.pts[d] || l.length >= out.pts[d].length) out.pts[d] = l; });
+    out.top = Object.assign({}, y.top, x.top); Object.entries(y.top || {}).forEach(([k, v]) => { out.top[k] = Math.max(v, out.top[k]); });
+    out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
+    return out;
+  }
+  // The best result of each day, for the graphs.
+  function daily(log, kind) {
+    const by = {}; log.filter((e) => e[1] === kind).forEach(([d, , , n]) => { by[d] = Math.max(by[d] === undefined ? -1 : by[d], n); });
+    return Object.keys(by).sort().map((d) => [d, by[d]]);
+  }
+
+  // ---------- Tips from a player's own results, most useful first ----------
+  function tips(st, lang, today) {
+    const out = [], list = mine(st.sessions, lang), s = list[list.length - 1], rate = (k) => { const p = (st.practice || {})[k] || [0, 0]; return p[1] >= 12 ? p[0] / p[1] : null; };
+    const pair = (a, b) => { const p = [a, b].map((k) => (st.practice || {})[k] || [0, 0]); const h = p[0][0] + p[1][0], n = p[0][1] + p[1][1]; return n >= 24 ? h / n : null; };
+    if (!s) out.push(['baseline']);
+    if (s) {
+      if (ok(s.heard) && ok(s.seen) && s.seen - s.heard >= 1) out.push(['groups']);
+      if (ok(s.heard) && ok(s.seen) && s.heard - s.seen >= 1) out.push(['shape']);
+      if (ok(s.hold) && s.hold < 12) out.push(['fade', Math.max(2, Math.round(s.hold))]);
+      if (ok(s.faces) && s.faces <= 4) out.push(['faces', s.faces]);
+    }
+    const r = pair('nameRead', 'taleRead'), h = pair('nameHeard', 'taleHeard');
+    if (r !== null && h !== null && r - h >= 0.15) out.push(['listen']);
+    if (r !== null && h !== null && h - r >= 0.15) out.push(['aloud']);
+    const tale = [rate('taleRead'), rate('taleHeard')].filter((x) => x !== null); if (tale.length && Math.min(...tale) < 0.65) out.push(['picture']);
+    if (rate('orders') !== null && rate('orders') < 0.55) out.push(['orders']);
+    const log = st.log || [], kinds = ['green', 'market', 'dock', 'inn'].concat((st.built || []).includes('bell') ? ['bell'] : []), week = addDays(today, -7);
+    const missing = kinds.filter((k) => !log.some((e) => e[1] === k && e[0] >= week)); if (log.length >= 6 && missing.length) out.push(['variety', missing[0]]);
+    const days = new Set(log.filter((e) => e[0] >= week).map((e) => e[0])).size; if (log.length && days < 3) out.push(['often']);
+    out.push(['names'], ['rest']);
+    return out.slice(0, 3);
+  }
+
+  const PRE = 'ISLE1.';
+  const pack = (o) => PRE + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  function unpack(s) {
+    try {
+      s = String(s).trim();
+      if (!s.startsWith(PRE)) return null;
+      const o = JSON.parse(decodeURIComponent(escape(atob(s.slice(PRE.length)))));
+      return o && o.v === 1 && Array.isArray(o.sessions) ? o : null;
+    } catch (e) { return null; }
+  }
+
+  const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
+    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, addCoins, level, pack, unpack,
+    heardName, heardOrder, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, daily, tips };
+  root.Core = Core;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Core;
+})(typeof window !== 'undefined' ? window : globalThis);

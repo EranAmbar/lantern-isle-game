@@ -1,0 +1,104 @@
+/* The page that introduces the game. Same colors, type and buttons as the game itself. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0b; --card: #1b1c21; --line: #34363e; --ink: #f7f5f3; --soft: #c3c6cf; --cyan: #3fe0f5; --ember: #ff8a33;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif; --text: Inter, system-ui, sans-serif;
+  --side: clamp(20px, 5.5vw, 88px); --gap: clamp(84px, 11vw, 168px);
+}
+:root[lang=he] { --head: Heebo, "Arial Hebrew", Arial, sans-serif; --text: Heebo, "Arial Hebrew", Arial, sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 20px/1.6 var(--text); -webkit-font-smoothing: antialiased; }
+h1, h2 { font-family: var(--head); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(50px, 7.4vw, 112px); line-height: .95; }
+h2 { font-size: clamp(40px, 5vw, 72px); line-height: 1; }
+[lang=he] h1 { font-size: clamp(42px, 5.9vw, 90px); line-height: 1.08; letter-spacing: -.02em; }
+[lang=he] h2 { font-size: clamp(34px, 4vw, 58px); line-height: 1.12; letter-spacing: -.02em; }
+h3 { font: 700 24px/1.3 var(--text); margin: 0 0 8px; }
+p { margin: 0; max-width: 34em; text-wrap: pretty; }
+img { display: block; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.skip { position: absolute; inset-inline-start: 12px; top: -80px; background: #fff; color: #000; padding: 12px 18px; border-radius: 10px; z-index: 5; }
+.skip:focus { top: 12px; }
+
+.go, .plain { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; padding: 14px 24px; border-radius: 16px; font: 600 20px/1.25 var(--text); text-decoration: none; cursor: pointer; transition: transform .12s ease-out, background-color .12s, border-color .12s; }
+.go { background: #fff; color: #000; border: 1.5px solid #fff; padding-inline: 34px; }
+.go:hover { background: #dff8fc; border-color: #dff8fc; }
+.plain { background: var(--card); color: var(--ink); border: 1.5px solid #6a6f7c; }
+.plain:hover { background: #26282f; border-color: #9aa0b0; }
+.go:active, .plain:active { transform: scale(.98); }
+.plain svg { width: 26px; height: 26px; color: var(--cyan); flex: none; }
+.plain.on { border-color: var(--cyan); }
+
+/* Dora comes first: her face fills one side, and the page asks for her name at the end. */
+.meet { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); min-height: min(860px, 100svh); }
+.bar { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 18px var(--side); }
+.name { font: 800 30px/1 var(--head); text-transform: uppercase; letter-spacing: -.01em; }
+[lang=he] .name { font-size: 26px; }
+.bar a { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px; border-radius: 999px; border: 1.5px solid #6a6f7c; background: #101114d9; text-decoration: none; font-weight: 600; }
+.bar a:hover { border-color: #fff; }
+.meet .words { align-self: center; padding: 104px 0 64px var(--side); padding-inline: var(--side) 0; padding-block: 104px 64px; display: grid; gap: 28px; justify-items: start; position: relative; z-index: 1; }
+.meet .words p { font-size: clamp(20px, 1.55vw, 24px); max-width: 28em; }
+.row { display: flex; flex-wrap: wrap; gap: 14px; }
+.meet .words .fine { font-size: 18px; color: var(--soft); }
+.meet > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; background: #0d1114; -webkit-mask-image: linear-gradient(to right, transparent, #000 34%); mask-image: linear-gradient(to right, transparent, #000 34%); }
+[dir=rtl] .meet > img { -webkit-mask-image: linear-gradient(to left, transparent, #000 34%); mask-image: linear-gradient(to left, transparent, #000 34%); }
+
+/* The island, edge to edge, with its two texts resting on the dark below it. */
+.isle { position: relative; }
+.isle img { width: 100%; height: auto; }
+.isle picture { display: block; position: relative; }
+.isle picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--bg), #0a0a0b00 22%, #0a0a0b00 58%, #0a0a0bd9 84%, var(--bg)); }
+.isle .words { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: end; gap: 40px; padding: 0 var(--side) clamp(28px, 4vw, 64px); }
+.isle h2 { max-width: 9em; }
+.isle p { max-width: 21em; }
+
+.wide { padding: var(--gap) var(--side) 0; }
+.phone { width: 100%; height: auto; aspect-ratio: 390 / 720; object-fit: cover; object-position: top; border-radius: 26px; border: 1.5px solid var(--line); background: #0b0d10; }
+
+/* Three activities, each shown by the screen a player really sees. */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); margin-top: clamp(36px, 4.5vw, 64px); }
+.three .phone { margin-bottom: 26px; }
+
+.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: clamp(36px, 7vw, 120px); align-items: center; }
+.side.flip { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+.side .words { display: grid; gap: 24px; }
+/* These two pictures end where a row of the screen ends. */
+.side .phone { aspect-ratio: 390 / 564; } .side.flip .phone { aspect-ratio: 390 / 636; } [lang=en] .side:not(.flip) .phone { aspect-ratio: 390 / 586; }
+
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: clamp(28px, 6vw, 96px); }
+.ask dl { margin: 0; display: grid; gap: 36px; }
+.ask dt { font-weight: 700; font-size: 24px; line-height: 1.3; margin-bottom: 8px; }
+.ask dd { margin: 0; max-width: 36em; color: #dcdde2; }
+
+/* Back to Dora. The orange belongs to this question alone. */
+.recall { margin-top: var(--gap); padding: clamp(56px, 7vw, 104px) var(--side); background: #1d0f06; border-top: 2px solid var(--ember); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
+.recall img { width: 100%; height: auto; border-radius: 26px; }
+.recall .words { display: grid; gap: 26px; justify-items: start; }
+.recall .plain { min-width: 128px; background: #2b190d; border-color: #a86a3c; font-size: 22px; }
+.recall .plain:hover { background: #3a2212; border-color: var(--ember); }
+.recall .plain[data-was=right] { border-color: #fff; background: #4a2a12; }
+.recall .plain:disabled { opacity: 1; cursor: default; }
+.recall .plain:disabled:not([data-was]) { opacity: .5; }
+.recall output { font-size: 23px; line-height: 1.5; max-width: 30em; }
+.recall output:empty { display: none; }
+
+footer { padding: 40px var(--side) 56px; color: var(--soft); font-size: 17px; display: grid; gap: 10px; }
+footer p { max-width: 60em; }
+
+@media (max-width: 700px), (max-width: 860px) and (orientation: portrait) {
+  .meet { display: flex; flex-direction: column; min-height: 0; }
+  .meet > img { order: -1; height: min(46svh, 92vw); object-position: 50% 45%; }
+  .meet > img, [dir=rtl] .meet > img { -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+  .bar { padding-block: 14px; } .bar .name { background: #101114d9; border-radius: 999px; padding: 12px 18px; font-size: 26px; } [lang=he] .bar .name { font-size: 22px; line-height: 1.1; }
+  .meet .words { align-self: stretch; padding: 4px var(--side) 0; gap: 20px; }
+  .meet .row { width: 100%; } .meet .row > * { flex: 1 1 100%; }
+  .isle { margin-top: 64px; } .isle .words { position: static; flex-direction: column; align-items: start; gap: 18px; padding: 0 var(--side); margin-top: -36px; } .isle .words > * { position: relative; }
+  .three { grid-template-columns: 1fr; gap: 56px; } .three .phone { width: min(100%, 340px); }
+  .side, .side.flip { grid-template-columns: 1fr; } .side .phone { width: min(100%, 340px); order: 2; }
+  .ask, .recall { grid-template-columns: 1fr; } .recall img { width: min(100%, 220px); }
+  .recall .row { width: 100%; } .recall .row .plain { flex: 1 1 28%; min-width: 0; padding-inline: 10px; } .recall .words > .go { width: 100%; }
+}
+@media (max-height: 480px) and (min-width: 701px) { .meet .words { padding-block: 82px 28px; gap: 16px; } h1, [lang=he] h1 { font-size: 46px; } .meet .words p { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .go, .plain { transition: none; } }

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>אי הפנסים: משחק זיכרון לבני 50 ומעלה</title>
+<meta name="description" content="מאמנים את הזיכרון לטווח קצר, בעיניים ובאוזניים, על אי קטן שמרחף בין העננים. פנים ושמות, הזמנות בעל פה, סיפורים, אורות ומנגינות. בחינם ובלי הרשמה, בעברית ובאנגלית.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="alternate" hreflang="he" href="./"><link rel="alternate" hreflang="en" href="../">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&family=Inter:wght@600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן העמוד</a>
+<header class="meet">
+  <div class="bar"><span class="name">אי הפנסים</span><a href="../" lang="en" dir="ltr">English</a></div>
+  <div class="words">
+    <h1>זאת דורה. זכרו את השם שלה.</h1>
+    <p>בסוף העמוד נשאל אתכם מה שמה. כך עובד אי הפנסים: משחק זיכרון לבני 50 ומעלה, שמשחקים בו בעיניים ובאוזניים.</p>
+    <div class="row">
+      <a class="go" href="../play/?lang=he">למשחק</a>
+      <button class="plain" id="hear" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>לשמוע אותה</button>
+    </div>
+    <p class="fine">בחינם ובלי הרשמה. בטלפון, בטאבלט ובמחשב.</p>
+    <audio id="voice" src="../audio/dora-he.mp3" preload="none"></audio>
+  </div>
+  <img src="../img/dora.svg" width="200" height="200" alt="דורה, אישה עם שיער לבן מתולתל, משקפיים ועגילי זהב קטנים">
+</header>
+<main id="main">
+  <section class="isle">
+    <picture><source media="(max-width: 700px), (max-width: 860px) and (orientation: portrait)" srcset="../img/island-tall.webp" width="1600" height="2000"><img src="../img/island-wide.webp" width="2400" height="1350" alt="עיירה קטנה על אי מרחף בלילה, עם מגדלור, טחנת רוח, פונדק, דוכני שוק וספינות אוויר" loading="lazy"></picture>
+    <div class="words">
+      <h2>עיירה שנבנית ממה שזכרתם</h2>
+      <p>זוכרים מי ביקש מה, מי סיפר איזה סיפור ואיזה פנס נדלק ראשון, ומרוויחים מטבעות. במטבעות בונים ספרייה, מגדל פעמונים, מטע ועוד.</p>
+    </div>
+  </section>
+  <section class="wide">
+    <h2>מה עושים שם</h2>
+    <div class="three">
+      <div><img class="phone" src="../img/goodbye-he.webp" width="780" height="1440" loading="lazy" alt="במשחק מופיעות פנים של דמות, השאלה מי נפרד לשלום, וארבעה שמות לבחירה"><h3>פנים ושמות</h3><p>פוגשים שכנים חדשים, וקוראים או שומעים את השמות שלהם. כשהם נפרדים לשלום, אתם אומרים מי הם.</p></div>
+      <div><img class="phone" src="../img/order-he.webp" width="780" height="1440" loading="lazy" alt="במשחק כתוב שאחד השכנים מבקש משהו, ויש כפתורים לשמוע שוב או לרשום פתק"><h3>קולות וסיפורים</h3><p>בשוק מקשיבים להזמנות ושולחים אותן מהזיכרון. בפונדק שומעים סיפורים ושיחות, ובערב מספרים אותם שוב בקול.</p></div>
+      <div><img class="phone" src="../img/lamps-he.webp" width="780" height="1440" loading="lazy" alt="תשעה פנסים תלויים, אחד מהם דולק, והמילים הסתכלו על הפנסים"><h3>אורות ומנגינות</h3><p>עוקבים אחרי הפנסים לפי הסדר ומחזירים ספינת אוויר הביתה, או מנגנים שוב מנגינת פעמונים שרק שמעתם.</p></div>
+    </div>
+  </section>
+  <section class="wide side">
+    <div class="words">
+      <h2>רואים מה השתנה, ומה לא</h2>
+      <p>שלוש בדיקות קצרות, בימים שונים, קובעות את נקודת ההתחלה שלכם. אחר כך, בדיקה אחת בכל ארבעה שבועות מראה כמה דברים אתם מחזיקים בזיכרון, בשמיעה ובראייה, ולכמה שניות.</p>
+      <p>המשחק נזהר עם חדשות טובות. הוא כותב ״השתפר״ רק כששתי בדיקות ברצף מראות זאת. וכשלא השתנה דבר, הוא אומר גם את זה.</p>
+    </div>
+    <img class="phone" src="../img/check-he.webp" width="780" height="1440" loading="lazy" alt="תוצאות לדוגמה: לכל מדד קו בסיס, הערך עכשיו, והמילים אין שינוי ברור">
+  </section>
+  <section class="wide side flip">
+    <img class="phone" src="../img/board-he.webp" width="780" height="1440" loading="lazy" alt="לוח משפחתי לדוגמה, עם שלושה שחקנים, הנקודות שלהם השבוע ויעד משותף">
+    <div class="words">
+      <h2>מתחרים במשפחה, וגם משחקים ביחד</h2>
+      <p>על האימון מקבלים נקודות, ובכל יום ראשון הלוח מתחיל מחדש. אפשר להגיע למקום הראשון, ויש גם יעד שבועי שכולם משיגים ביחד.</p>
+      <p>בכל יום נספרות עד ארבע תוצאות, כך שמשחק קצר טוב כמו משחק ארוך. על הבדיקה לא מקבלים נקודות. כאן באתר, כל המשפחה משחקת באותו טלפון או מחשב.</p>
+    </div>
+  </section>
+  <section class="wide ask">
+    <h2>כדאי לדעת</h2>
+    <dl>
+      <div><dt>האם הזיכרון שלי ישתפר?</dt><dd>קרוב לוודאי שתשתפרו במה שמתאמנים עליו כאן. המחקר לא הראה בבירור שמשחקי זיכרון משפרים את הזיכרון בחיי היום־יום, ולכן המשחק לא מבטיח זאת.</dd></div>
+      <div><dt>האם זאת בדיקה רפואית?</dt><dd>לא, זה משחק. אם הזיכרון מדאיג אתכם, דברו עם הרופא או הרופאה שלכם.</dd></div>
+      <div><dt>האם קשה להשתמש בו?</dt><dd>הטקסט והכפתורים גדולים, ואין שעון שסופר לאחור. שלוש פעילויות הן יום אחד על האי, ואפשר לעצור אחרי כל אחת מהן.</dd></div>
+      <div><dt>האם צריך קול?</dt><dd>כן, לפעילויות ההאזנה. אם קשה לשמוע את הקולות, אפשר להציג על המסך את המילים שנאמרות.</dd></div>
+      <div><dt>איפה נשמרות התוצאות שלי?</dt><dd>בדפדפן שבו אתם משחקים, ורק שם. אם מחליפים טלפון, מעתיקים קוד גיבוי מההגדרות. העמוד טוען את הגופנים מ־Google ואת כלי הציור התלת־ממדי מ־Cloudflare, ולכן החברות האלה יכולות לראות שהמכשיר שלכם ביקש אותם.</dd></div>
+    </dl>
+  </section>
+  <section class="recall" aria-labelledby="q">
+    <img src="../img/dora.svg" width="200" height="200" loading="lazy" alt="האישה מראש העמוד">
+    <div class="words">
+      <h2 id="q">פגשתם אותה בראש העמוד. מה שמה?</h2>
+      <div class="row"><button class="plain" type="button" data-name="nell">נל</button><button class="plain" type="button" data-name="dora">דורה</button><button class="plain" type="button" data-name="orla">אורלה</button></div>
+      <output id="said"></output>
+      <a class="go" href="../play/?lang=he">למשחק</a>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>אי הפנסים הוא משחק, לא בדיקה רפואית.</p>
+  <p>הקולות באנגלית נוצרו בעזרת Kokoro (ברישיון Apache 2.0). הקולות בעברית נוצרו בעזרת BlueTTS מתוך הקלטות <a href="https://www.openslr.org/141/">LibriTTS-R</a> (ברישיון <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). הציור התלת־ממדי נעשה עם three.js.</p>
+</footer>
+</body>
+</html>

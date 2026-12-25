@@ -29,6 +29,8 @@ button.go::after { content: ""; position: absolute; inset-inline-end: 7px; top: 
 button.go:hover:not(:disabled) { background: #e2f9fd; border-color: #e2f9fd; }
 button.link { border: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; padding: 10px 8px; min-height: 44px; font-weight: 400; font-size: 17px; }
 button.link:hover { background: none; color: #fff; }
+/* "I don't remember": as easy to see and press as the answers, but plainly not one of them */
+button.unsure { background: none; border-color: #8d93a3; } .keys .unsure { grid-column: 1 / -1; }
 :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 #panel:focus, #check:focus { outline: none; }
 
@@ -92,7 +94,7 @@ button.link:hover { background: none; color: #fff; }
 /* Portraits: they breathe, look around, blink, and speak while their voice plays */
 .face { width: min(270px, 34vh, 60vw); border-radius: 24px; overflow: hidden; align-self: center; flex: none; border: 1px solid var(--line); }
 .face svg { width: 100%; height: auto; }
-.face.icon { padding: 34px; background: var(--card); }
+.face.icon { padding: 26px; background: var(--card); width: min(210px, 28vh, 56vw); } .name.thing { font-size: 44px; }
 .hd { animation: nod 7s ease-in-out infinite var(--d, 0s); }
 .bd { animation: breathe 3.8s ease-in-out infinite var(--d, 0s); }
 .lid { opacity: 0; animation: blink 4.6s linear infinite var(--d, 0s); }
@@ -109,10 +111,11 @@ button.link:hover { background: none; color: #fff; }
 .ear svg { width: 42px; height: 42px; }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
 .picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; text-align: center; padding: 12px 8px; }
-.picks svg { width: 46px; height: 46px; }
-.yes, .no { border-radius: 16px; padding: 13px 17px; font-weight: 600; border: 1.5px solid; }
+.picks svg { width: 58px; height: 58px; }
+.yes, .no, .tell { border-radius: 16px; padding: 13px 17px; font-weight: 600; border: 1.5px solid; }
 .yes { background: var(--right); border-color: #3fe0f58c; }
 .no { background: var(--wrong); border-color: #ff8a338c; }
+.tell { background: var(--card); border-color: #5b5f6b; }
 .note { background: #f2e6c4; color: #221c0c; border-radius: 4px; padding: 10px 16px; font-weight: 700; transform: rotate(-1deg); align-self: flex-start; }
 .story { font-size: 22px; line-height: 1.65; }
 .talk { display: grid; gap: 14px; }
@@ -145,12 +148,31 @@ button.link:hover { background: none; color: #fff; }
 #lamps button { position: absolute; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; padding: 0; background: transparent; border: 2px solid transparent; opacity: 1; }
 #lamps button:not(:disabled) { border-color: #ffffff8c; }
 #lamps button.lit { border-color: var(--cyan); }
+#lamps button.lit { z-index: 2; } #lamps .pet { width: 162%; }
+/* The animal that lives in a lantern: hidden, then up it pops */
+.pet { position: absolute; left: 50%; top: 50%; width: 124%; pointer-events: none; opacity: 0; transform: translate(-50%, -20%) scale(.2); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; filter: drop-shadow(0 6px 10px #0008); }
+.lit > .pet { opacity: 1; transform: translate(-50%, -64%) scale(1); }
+.oops > .pet svg { animation: oops .22s linear 2; } .yay > .pet svg { animation: yay .5s ease-in-out infinite alternate; }
+@keyframes oops { 25% { transform: translateX(-9%); } 75% { transform: translateX(9%); } }
+@keyframes yay { from { transform: rotate(-9deg); } to { transform: translateY(-9%) rotate(9deg); } }
 #lamps.plain button { background: #2c3740; } #lamps.plain button.lit { background: var(--cyan); }
 .bells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
 .bells button { padding: 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .bells svg { width: 100%; max-width: 110px; }
 .bells button.lit { background: #14444d; border-color: var(--cyan); }
 
+/* Demos: a small copy of the real screen, and a hand that shows what to press */
+.tellme { font-size: 22px; font-weight: 600; line-height: 1.4; }
+.demo { position: relative; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 236px; padding: 16px; border-radius: 22px; background: #0a0b0d; border: 1.5px dashed #4c505c; overflow: hidden; }
+#panel .demo .face { width: 118px; border-radius: 18px; } .demo .face.icon { padding: 14px; } .demo .name { font-size: 40px; } .demo .name.thing { font-size: 32px; }
+.demo button, .demo .picks button { min-height: 46px; padding: 8px; font-size: 18px; } .demo .picks { grid-template-columns: repeat(3, 1fr); } .demo .picks svg { width: 40px; height: 40px; } .demo .two button { min-height: 46px; }
+.demo .got { background: var(--right); border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan); }
+.demo .cards { grid-template-columns: repeat(4, minmax(0, 96px)); } .demo .card { display: block; } .demo .card span { font-size: 23px; border-radius: 16px; }
+.demo .bells svg { max-width: 56px; } .demo .story { font-size: 23px; } .demo b { font-weight: 400; border-radius: 6px; padding: 1px 4px; transition: background-color .3s; } .demo b.mark { background: #14444d; font-weight: 700; }
+.demo .keys { max-width: 250px; gap: 7px; } .demo .typed { font: 700 30px/1.2 var(--text); text-align: center; align-self: center; min-width: 5em; border-bottom: 2px solid var(--soft); } .demo .board { width: 230px; }
+.lans { position: relative; height: 204px; } .lan { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; border: 2px solid #8fa7ad; background: radial-gradient(circle at 35% 30%, #3f7f8a, #0b3038 70%); }
+.lan::before { content: ""; position: absolute; left: 50%; top: -14px; width: 26px; height: 9px; margin-left: -13px; border-radius: 5px; background: #a9adb5; } .lan.lit { background: #d5f6fb; border-color: var(--cyan); z-index: 1; }
+.hand { position: absolute; left: 0; top: 0; width: 44px; z-index: 3; opacity: 0; transition: transform .7s ease-in-out, opacity .25s; filter: drop-shadow(0 4px 8px #000a); transform: translate(150px, 190px); } .hand.seen { opacity: 1; } .hand svg { transition: transform .12s; transform-origin: 40% 0; } .hand.down svg { transform: scale(.8); }
 .gains { list-style: none; margin: 0; padding: 0; }
 .gains li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .gains span { flex: 1 0 auto; max-width: 62%; } .gains b { font: 800 27px/1 var(--head); font-variant-numeric: tabular-nums; text-align: end; }
@@ -244,17 +266,33 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
   .versus > div { grid-template-columns: 1fr auto; gap: 4px 12px; } .versus .bar { grid-column: 1 / -1; grid-row: 2; }
   .pair { grid-template-columns: 1fr auto; } .pair .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+@media (max-width: 760px) and (max-height: 720px) { .demo { min-height: 200px; padding: 12px; gap: 9px; } #panel .demo .face { width: 92px; } .demo .keys button { min-height: 42px; } .tellme { font-size: 20px; } #panel:has(.demo) { gap: 12px; } }
+@media (max-width: 760px) and (max-height: 720px) { #check .mid { gap: 14px; padding: 10px 0; } }
 @media (max-height: 560px) { #panel .face { width: 120px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; } }
 @media (max-width: 480px) { #hud > span { padding: 6px 11px; gap: 6px; } #hud > span em { display: none; } .bar2 em { display: none; } #hud svg { width: 20px; height: 20px; } #hud .off { opacity: .28; } }
 /* A phone held sideways: keep the panel on the right and use its full height */
 @media (max-height: 520px) and (min-width: 561px) {
   #panel, #panel.wide { left: auto; right: 0; top: 0; bottom: 0; transform: none; width: 58vw; max-height: none; border-radius: 28px 0 0 28px; padding: 16px 20px; gap: 12px; }
+  /* The lantern message stays one line high, so it covers no lantern */
+  #panel.low:not(:has(h2)) { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 14px; top: 6px; border-radius: 18px; } #panel.low .unsure { min-height: 48px; padding: 8px 18px; flex: none; }
+  #lamps .pet { width: 112%; }
+  /* A face with answers: the face beside them */
+  #panel:has(> .face):has(> .picks) { width: 68vw; display: grid; grid-template-columns: 112px 1fr; align-content: start; gap: 10px 16px; } #panel:has(> .face):has(> .picks) > * { grid-column: 2; } #panel:has(> .picks) > .face { grid-column: 1; grid-row: 1 / span 6; width: 112px; align-self: start; }
+  #panel > .picks { grid-template-columns: repeat(3, 1fr); } #panel > .picks button { min-height: 56px; padding: 6px; } #panel > .picks svg { width: 40px; height: 40px; }
+  /* A demo: the words on one side, the picture on the other */
+  #panel:has(.demo) { width: 100vw; border-radius: 0; display: grid; grid-template-columns: 1fr 1.05fr; grid-template-rows: auto auto 1fr auto; gap: 8px 18px; } #panel:has(.demo) > * { grid-column: 1; } #panel:has(.demo) > .demo { grid-column: 2; grid-row: 1 / -1; min-height: 0; padding: 12px; } #panel .demo .face { width: 104px; } .tellme { font-size: 20px; }
   #panel.wide { width: 74vw; } #panel .face { width: 120px; } h2 { font-size: 30px; }
   #panel.low { left: 50%; right: auto; top: 10px; bottom: auto; transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); max-height: 60%; border-width: 1px; border-radius: 22px; padding: 14px 20px; }
   #panel.title { left: 28px; right: auto; top: auto; width: 52vw; bottom: 12px; gap: 8px; } #panel.title h1 { font-size: 58px; } #panel.title::before { display: none; } #panel.title .small, #panel.title .eyebrow { display: none; } #panel.title button { min-height: 50px; } [lang=he] #panel.title h1 { font-size: 50px; }
   #places { left: auto; top: 0; width: 52vw; align-content: center; padding: 8px 14px; gap: 7px; } #places p { display: none; }
   #places button { flex: 1 1 44%; min-height: 54px; padding: 7px 14px; }
   #hud { right: 52vw; padding: 10px 12px; gap: 6px; } #hud > span { padding: 6px 11px; } #hud > span em { display: none; }
-  #hud div { margin: 0; flex: 1 0 100%; position: fixed; left: 12px; bottom: 10px; width: calc(48vw - 24px); } #hud div button { flex: 1; padding: 6px; } #check .mid { padding: 6px 0; gap: 12px; } #check .board { width: 62vh; }
+  #hud div { margin: 0; flex: 1 0 100%; position: fixed; left: 12px; bottom: 10px; width: calc(48vw - 24px); } #hud div button { flex: 1; padding: 6px; } #check .mid { padding: 6px 0; gap: 12px; }
+  /* The check-up: the question on one side, the answers on the other, all without scrolling */
+  #check { padding-top: 8px; padding-bottom: 8px; }
+  #check .mid:has(> .keys), #check .mid:has(> .board), #check .mid:has(> .face):has(> .picks) { max-width: 900px; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 10px 28px; } #check .mid:has(> .keys) > *, #check .mid:has(> .board) > *, #check .mid:has(> .picks) > .face { grid-column: 1; }
+  #check .mid > .keys { grid-column: 2; grid-row: 1 / span 6; max-width: none; gap: 8px; } #check .mid > .keys button { min-height: calc((100vh - 104px) / 5); font-size: 24px; } #check .mid > .keys .word { font-size: 18px; }
+  #check .mid > .board { grid-column: 2; grid-row: 1 / span 6; width: calc(100vh - 80px); justify-self: center; } #check .mid:has(> .board) > .row { flex-direction: column; align-items: stretch; }
+  #check .mid:has(> .face):has(> .picks) > * { grid-column: 1; } #check .mid:has(> .face) > .picks { grid-column: 2; grid-row: 1 / span 6; align-content: start; } #check .mid:has(> .face) > .picks button { min-height: 56px; }
 }

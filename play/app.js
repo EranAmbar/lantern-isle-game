@@ -7,7 +7,7 @@ const Game = (() => {
   // ---------- Saved progress ----------
   const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
-    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, born: Date.now(), at: 0 });
+    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
   const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, fresh(), o); };
@@ -53,6 +53,10 @@ const Game = (() => {
   const ask = async (html, cls) => { draw(html, cls); return (await tap()).v; };
   const top = (title, leave) => `<div class="top"><h2>${title}</h2>${leave === false ? '' : `<button class="link" data-leave>${L('Leave')}</button>`}</div>`;
   const btn = (v, label, cls, more) => `<button data-v="${v}" class="${cls || ''}" ${more || ''}>${label}</button>`;
+  // Offered next to every memory question, so nobody has to guess.
+  const unsure = (label, cls) => btn(C.UNSURE, label || L('I don’t remember'), 'unsure ' + (cls || ''));
+  // The first screen of a place. "Show me how" plays its demo and comes back here.
+  const begin = async (html) => { for (;;) { const v = await ask(html + btn('demo', L('Show me how'), 'how')); if (v !== 'demo') return v; await Demo.show(Game.where); } };
   const face = (id) => `<div class="face">${Faces.portrait(VILLAGER[id])}</div>`;
 
   // ---------- Pictures ----------
@@ -63,12 +67,12 @@ const Game = (() => {
     ear: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#3fe0f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19h8l11-9v28l-11-9H7zM33 18q5 6 0 12M38 12q11 12 0 24"/></svg>',
     mic: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="4" width="14" height="25" rx="7" fill="#ff7a1a" stroke="#ff7a1a"/><path d="M10 22q0 14 14 14t14-14M24 36v8M16 44h16"/></svg>',
     lantern: '<svg viewBox="0 0 48 48" fill="none" stroke="#3fe0f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4v6M16 10h16M14 16h20q7 9 0 20H14q-7-11 0-20zM16 42h16"/><circle cx="24" cy="26" r="4.5" fill="#3fe0f5"/></svg>',
-    rope: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="22" cy="16" rx="15" ry="7"/><path d="M7 16v8q15 14 30 0v-8M7 24v8q15 14 30 0v-8M37 32q7 4 5 11"/><ellipse cx="22" cy="16" rx="5" ry="2"/></svg>',
-    bread: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 38V24C1 17 7 9 16 9h16c9 0 15 8 7 15v14zM19 17l3 6M28 17l3 6"/></svg>',
-    honey: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6h20v7H14zM12 13h24q5 14 0 29H12q-5-15 0-29z"/><path d="M24 20l7 4v8l-7 4-7-4v-8z" fill="#ff8a3355"/></svg>',
-    apples: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 16c-6-5-17-2-17 10 0 11 9 19 17 15 8 4 17-4 17-15 0-12-11-15-17-10zM24 16q0-7 6-11"/></svg>',
-    cloth: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M34 10H12q-6 0-6 6v22h24V16q0-6 6-6t6 6-6 6h-6M12 22h12M12 30h12"/></svg>',
-    lamps: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h14M20 6v6M28 6v6M15 12h18l4 22H11zM15 42h18M24 34v8"/><path d="M24 18q5 6 0 11-5-5 0-11z" fill="#ff8a3388"/></svg>',
+    rope: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><g stroke="#d6a968" stroke-width="10"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><g stroke="#8a5f2f" stroke-width="10" stroke-linecap="butt" stroke-dasharray="2.5 5.5"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><path d="M36 7v26M44 6v28M52 7v26" stroke="#f0d3a0" stroke-width="7"/></svg>',
+    bread: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><path d="M28 22h40c18 0 26 14 17 25v24q0 7-7 7H28z" fill="#b8652a"/><path d="M60 27q-6 6-5 15M73 28q-6 6-5 15M84 34q-5 4-5 11" stroke="#eeb06a" stroke-width="4.5"/><path d="M12 47C3 36 11 22 27 22h6c16 0 24 14 15 25v24q0 7-7 7H19q-7 0-7-7z" fill="#f8dcab" stroke="#b8652a" stroke-width="5"/><g fill="#dfb074"><circle cx="24" cy="40" r="2.5"/><circle cx="36" cy="48" r="3"/><circle cx="24" cy="58" r="3"/><circle cx="37" cy="65" r="2.5"/><circle cx="35" cy="34" r="2"/></g></svg>',
+    honey: '<svg viewBox="0 0 96 96" fill="none"><rect x="10" y="30" width="54" height="58" rx="13" fill="#f0a01c"/><path d="M17 40v34" stroke="#ffd77a" stroke-width="5" stroke-linecap="round"/><rect x="13" y="13" width="48" height="13" rx="5" fill="#efe7d3"/><path d="M12 27h50v9q0 6-4.5 6T53 36t-5 0v16q0 6-5 6t-5-6V38q-3-3-6 0v5q0 5-5 5t-5-5v-6q-10 2-10-10z" fill="#ffc540"/><g transform="rotate(-14 78 42)"><ellipse cx="73" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(-20 73 31)"/><ellipse cx="82" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(20 82 31)"/><ellipse cx="78" cy="43" rx="14" ry="9" fill="#ffd23f"/><path d="M73 35v16M80 34.5v17M87 37v12" stroke="#2a1c08" stroke-width="4"/></g></svg>',
+    apples: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><path d="M66 38c-9-7-23-3-23 13 0 17 12 30 23 25 11 5 23-8 23-25 0-16-14-20-23-13z" fill="#a91f1c"/><path d="M66 38q0-8 5-13" stroke="#8a5a30" stroke-width="4"/><path d="M34 40C23 31 6 36 6 55c0 20 15 35 28 29 13 6 28-9 28-29 0-19-17-24-28-15z" fill="#e23b2e"/><path d="M14 54q0-9 8-11" stroke="#ffb4a6" stroke-width="5"/><path d="M34 41q-1-10 5-17" stroke="#8a5a30" stroke-width="4.5"/><path d="M38 30q7-15 23-11-5 15-23 11z" fill="#69b545"/></svg>',
+    cloth: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><path d="M12 24v56q8 9 16.5 0t16.5 0 16.5 0 16.5 0V24z" fill="#2f9fb5"/><path d="M12 44h66M12 62h66" stroke="#f4ead2" stroke-width="6" stroke-linecap="butt"/><path d="M28.5 26v53M61.5 26v53" stroke="#f4ead2" stroke-width="6" stroke-linecap="butt" opacity=".75"/><path d="M45 30v50" stroke="#e6832f" stroke-width="4" stroke-linecap="butt"/><path d="M20 32v46M37 32v50M53 32v46M70 32v50" stroke="#0f4a57" stroke-width="3" opacity=".45"/><rect x="6" y="8" width="78" height="24" rx="12" fill="#58c6d9"/><path d="M20 9v22M37 9v22M54 9v22" stroke="#f4ead2" stroke-width="5" stroke-linecap="butt"/><circle cx="78" cy="20" r="14" fill="#2f9fb5" stroke="#d9f3f8" stroke-width="3"/><path d="M78 20q3-5 6 0t-6 6-9-6 9-9" stroke="#d9f3f8" stroke-width="3"/></svg>',
+    lamps: '<svg viewBox="0 0 96 96" fill="none"><path d="M18 50h60l14 38H4z" fill="#ffd65e" opacity=".22"/><rect x="44" y="48" width="8" height="28" fill="#cfc8b8"/><rect x="28" y="75" width="40" height="11" rx="5.5" fill="#e9e2d2"/><path d="M34 10h28l18 42H16z" fill="#ffd65e"/><path d="M34 10h9l-9 42H16z" fill="#fff0b8"/><path d="M66 52v13" stroke="#e9e2d2" stroke-width="2.5"/><circle cx="66" cy="67" r="3.5" fill="#e9e2d2"/></svg>',
   };
 
   // ---------- Sound ----------
@@ -101,6 +105,7 @@ const Game = (() => {
       bell(i) { S.tone([175, 233, 311, 415][i], 1.1, 0.5); },
       good() { S.tone(392, 0.5, 0.16); S.tone(523, 0.7, 0.16, 0.12); },
       bad() { S.tone(196, 0.5, 0.16); },
+      pop() { S.tone(620, 0.16, 0.22); S.tone(930, 0.12, 0.12, 0.07); },
     };
     return S;
   })();
@@ -151,7 +156,7 @@ const Game = (() => {
       // Listens, says back what was understood, and lets the player correct it, so a mishearing is never marked wrong.
       async answer(head, read, sayIt, alt) {
         for (let t; (t = await V.hear(head, true, alt)) !== null;) {
-          const got = read(t);
+          const got = read(t); if (!got && C.heardUnsure(t, Lang.code)) return null; // the list may still bring it back, and it has the button too
           draw(`${head}<p>${L(got ? 'I heard:' : 'I heard this, but could not find an answer in it:')}</p><p class="said" id="v-said"></p><div class="row">${got ? btn('yes', L('Yes, that is my answer'), 'go') : ''}${mic(L('Say it again'), false, got ? '' : 'go')}${btn('alt', alt)}</div>`);
           $('v-said').textContent = got ? sayIt(got) : t; const v = (await tap()).v;
           if (v === 'yes') return got; if (v === 'alt') return null;
@@ -213,7 +218,7 @@ const Game = (() => {
   }
   function visit(k) {
     if (k === 'light') return run(Checkup.start);
-    Game.where = k; World.go(k); run(Play[k]);
+    Game.where = k; World.go(k); run(async () => { await Demo.first(k); return Play[k](); });
   }
 
   // Pays for a finished activity and uses up one turn. `points` is [how much was right from 0 to 1, what the graph shows].
@@ -257,7 +262,7 @@ const Game = (() => {
   async function speak(code, chosen) { Lang.set(code, chosen); if (Store.who) { st.lang = Lang.code; save(); } if (Sound.ready) try { await Sound.need(); } catch (e) { /* words then appear without sound */ } }
   async function settings(note) {
     const bad = Store.trouble || !Store.stored;
-    draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}</div>
+    draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}${btn('how', L('How to play'))}</div>
       <h3>${L('Language')}</h3>${langs('s-lang')}
       <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div>${btn('test', L('Play a voice'))}</div>
       <label class="tick" for="s-cap"><input type="checkbox" id="s-cap" ${st.captions ? 'checked' : ''}><span>${L('Show spoken words on screen')}</span></label><p class="small">${L('Use this if voices are hard to hear. Stories and names you heard with words on screen are not counted as heard.')}</p>
@@ -276,6 +281,7 @@ const Game = (() => {
       const { v, el } = await tap();
       if (v.startsWith('lang-')) { await live(speak(v.slice(5), true)); return settings(); }
       if (v === 'switch') return change();
+      if (v === 'how') return Demo.list();
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
       if (v === 'test') await Sound.say('i_Orla');
       if (v === 'copy') { const code = C.pack(st); try { await navigator.clipboard.writeText(code); msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); } catch (e) { $('s-code').value = code; $('s-code').select(); msg(L('Copy the code from the box above.')); } }
@@ -323,5 +329,5 @@ const Game = (() => {
     World.init($('c')); World.onframe = place; setup(); World.go('title'); title();
     addEventListener('resize', () => { if (Game.where === 'hub' && panel.hidden && check.hidden) hub(); else aim(); });
   }
-  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, rec, run, live, sleep, tap, draw, ask, top, btn, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
+  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
 })();

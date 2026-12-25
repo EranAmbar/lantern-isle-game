@@ -1,6 +1,6 @@
 // The memory check-up. Plain screens, no 3D, no rewards, and the same steps every time.
 const Checkup = (() => {
-  const { C, Sound, sleep, tap, btn, check, save, $ } = Game;
+  const { C, Sound, sleep, tap, btn, unsure, check, save, $ } = Game;
   const TRIALS = 14, DELAYS = [2, 10, 20], PER_DELAY = 4;
   const SQUARES = [[8, 10], [40, 4], [74, 14], [22, 34], [56, 38], [78, 50], [6, 62], [38, 70], [68, 78]];
   const now = () => performance.now();
@@ -14,13 +14,15 @@ const Checkup = (() => {
   const pause = async (t, ms) => { show(`<p class="big">${t || '+'}</p>`); await sleep(ms); };
 
   // Number pad. Resolves with what was typed and how long the first press took.
-  async function pad(title, want) {
-    show(`<h2>${title}</h2><p class="big typed" id="k-out" dir="ltr">&nbsp;</p><div class="keys" dir="ltr">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => btn(n, n)).join('')}${btn('undo', L('Undo'), 'word')}<span></span>${btn('done', L('Done'), 'go word')}</div>`);
+  // "I don't remember" ends the answer too. Numbers typed before it still count.
+  const ends = (v) => v === 'done' || v === C.UNSURE;
+  async function pad(title, want, no) {
+    show(`<h2>${title}</h2><p class="big typed" id="k-out" dir="ltr">&nbsp;</p><div class="keys" dir="ltr">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => btn(n, n)).join('')}${btn('undo', L('Undo'), 'word')}<span></span>${btn('done', L('Done'), 'go word')}${unsure(no, 'word')}</div>`);
     Game.expect = want; const t0 = now(), got = []; let first = null;
     const key = (e) => { const v = /^[1-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'undo' : e.key === 'Enter' ? 'done' : null; if (v) { e.preventDefault(); check.querySelector(`[data-v="${v}"]`).click(); } };
     addEventListener('keydown', key);
     try {
-      for (let v; (v = (await tap(check)).v) !== 'done';) {
+      for (let v; !ends(v = (await tap(check)).v);) {
         if (first === null) first = now() - t0;
         if (v === 'undo') got.pop(); else if (got.length < 12) got.push(+v);
         $('k-out').textContent = got.join(' ') || '\u00a0';
@@ -35,9 +37,9 @@ const Checkup = (() => {
     await sleep(900);
     for (const i of path) { lit(i, true); await sleep(700); lit(i, false); await sleep(300); }
     await sleep(300);
-    show(`<h2>${L('Tap them in the same order')}</h2>${grid(false)}<div class="row">${btn('undo', L('Undo the last one'))}${btn('done', L('Done'), 'go')}</div>`);
+    show(`<h2>${L('Tap them in the same order')}</h2>${grid(false)}<div class="row">${btn('undo', L('Undo the last one'))}${btn('done', L('Done'), 'go')}${unsure()}</div>`);
     Game.expect = path; const t0 = now(), got = []; let first = null;
-    for (let v; (v = (await tap(check)).v) !== 'done';) {
+    for (let v; !ends(v = (await tap(check)).v);) {
       if (first === null) first = now() - t0;
       if (v === 'undo') got.pop(); else { got.push(+v); lit(+v, true); const k = +v; setTimeout(() => lit(k, false), 220); }
     }
@@ -60,7 +62,7 @@ const Checkup = (() => {
       $('k-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
       while ((await tap(check)).v === 'play') { Sound.stop(); await Sound.say('d' + (1 + Math.floor(Math.random() * 9))); }
       let hits = 0; const four = C.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4);
-      for (const d of four) { await pause(L('Listen'), 500); await Sound.say('d' + d); const r = await pad(L('Which number did you hear?'), [d]); hits += same(r.got, [d]); }
+      for (const d of four) { await pause(L('Listen'), 500); await Sound.say('d' + d); const r = await pad(L('Which number did you hear?'), [d], L('I did not hear it')); hits += same(r.got, [d]); }
       if (hits === 4) return true;
       const v = await ask(`<h2>${L('Some numbers were hard to hear')}</h2><p>${L('You got {0} of 4. If the voice is not clear, a listening test would measure your hearing and not your memory. Try a higher volume or headphones.', hits)}</p><div class="row">${btn('again', L('Try again'), 'go')}${btn('skip', L('Skip the listening parts'))}</div>`);
       if (v === 'skip') return false;
@@ -108,7 +110,7 @@ const Checkup = (() => {
     for (const w of who) { show(`<div class="face">${w.svg}</div><p class="big">${w.name}</p>`); const t = now(); await sleep(400); await Sound.say('n_' + w.name); await sleep(Math.max(0, 5000 - (now() - t))); }
     await page(L('Now a few words'), '<p>' + L('For each word, say whether it is a living thing.') + '</p>', L('Start')); await distract(20);
     let hits = 0; const list = [...names].sort((a, b) => a.localeCompare(b, Lang.code));
-    for (const w of C.shuffle(who)) { Game.expect = w.name; hits += (await ask(`<h2>${L('Who is this?')}</h2><div class="face">${w.svg}</div><div class="picks">${list.map((x) => btn(x, x)).join('')}</div>`)) === w.name; }
+    for (const w of C.shuffle(who)) { Game.expect = w.name; hits += (await ask(`<h2>${L('Who is this?')}</h2><div class="face">${w.svg}</div><div class="picks">${list.map((x) => btn(x, x)).join('')}</div>${unsure()}`)) === w.name; }
     Game.st.checkNames = names;
     return hits;
   }
@@ -120,7 +122,8 @@ const Checkup = (() => {
       const v = await Game.ask(Game.top(L('The Lighthouse')) + `<p>${L('Your next session opens on {0}.', `<b>${Lang.date(p.next)}</b>`)} ${L(p.kind === 'baseline' ? 'Baseline sessions need to be on different days, so one good or bad day does not decide your starting point.' : 'Check-ups are four weeks apart, so you do not simply get used to the test.')}</p><div class="row">${btn('prog', L('See my progress'))}</div>`);
       return v === 'prog' ? Progress.show('check') : null;
     }
-    const v = await Game.ask(Game.top(L('The Lighthouse')) + `<p>${p.kind === 'baseline' ? (p.n === 1 ? L('This is session 1 of 3, a warm-up so you know what to expect. It does not count.') : L('This is baseline session {0} of 3. It sets your starting point.', p.n)) : L('This check-up compares you with your own baseline.')}</p><p>${L('It takes about 15 minutes and cannot be paused. Pick a time when you are rested and the room is quiet. Do not write anything down.')} ${matchMedia('(pointer: coarse)').matches ? L('Hold your phone or tablet upright, and use the same device every time.') : ''}</p>${Game.st.sessions.length > C.mine(Game.st.sessions, Lang.code).length ? `<p class="small">${L('Check-ups you did in the other language are kept apart. Number words are longer in Hebrew than in English, so the same memory gives a different number.')}</p>` : ''}<div class="row">${btn('go', L('Start now'), 'go')}${btn('no', L('Not now'))}</div>`);
+    await Demo.first('light');
+    const v = await Game.begin(Game.top(L('The Lighthouse')) + `<p>${p.kind === 'baseline' ? (p.n === 1 ? L('This is session 1 of 3, a warm-up so you know what to expect. It does not count.') : L('This is baseline session {0} of 3. It sets your starting point.', p.n)) : L('This check-up compares you with your own baseline.')}</p><p>${L('It takes about 15 minutes and cannot be paused. Pick a time when you are rested and the room is quiet. Do not write anything down.')} ${L('If you do not remember something, choose “I don’t remember”. Please do not guess.')} ${matchMedia('(pointer: coarse)').matches ? L('Hold your phone or tablet upright, and use the same device every time.') : ''}</p>${Game.st.sessions.length > C.mine(Game.st.sessions, Lang.code).length ? `<p class="small">${L('Check-ups you did in the other language are kept apart. Number words are longer in Hebrew than in English, so the same memory gives a different number.')}</p>` : ''}<div class="row">${btn('go', L('Start now'), 'go')}${btn('no', L('Not now'))}</div>`);
     if (v !== 'go') return Game.hub();
     Game.panel.hidden = true; check.hidden = false; World.sleep(true); label = L('Sound check');
     const ear = await soundCheck(), first = [], s = { date: C.dayKey(new Date()), dev: device(), lang: Lang.code };

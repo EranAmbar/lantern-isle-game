@@ -171,9 +171,11 @@
     }
     return out;
   }
+  // The answer "I don't remember". It earns nothing and costs nothing, so there is no reason to guess.
+  const UNSURE = 'idk';
   function pay(order, good, place, full) {
     const hits = (order.good === good) + (order.place === place);
-    return hits === 2 ? full : hits === 1 ? Math.floor(full / 2) : -1;
+    return hits === 2 ? full : hits === 1 ? Math.floor(full / 2) : good === UNSURE || place === UNSURE ? 0 : -1;
   }
   const addCoins = (have, more) => Math.max(0, have + more);
   function level(now, score, min, max) {
@@ -207,6 +209,7 @@
     const t = plain(text), he = lang === 'he', find = (w) => Object.keys(w).find((k) => (he ? inHebrew(t, w[k], true) : whole(t, w[k]))) || null;
     return { good: find(he ? GOOD_WORDS_HE : GOOD_WORDS), place: find(he ? PLACE_WORDS_HE : PLACE_WORDS) };
   }
+  const heardUnsure = (text, lang) => (lang === 'he' ? /(^| )(לא (זוכר|זוכרת|זכור|יודע|יודעת|בטוח|בטוחה)|שכחתי|אין לי מושג)( |$)/ : /\b((dont|do not|cant|cannot) (really )?(remember|recall|know)|no idea|forgot|not sure)\b/).test(plain(text));
   const heardFacts = (text, facts, lang) => { const t = plain(text); return facts.map(([, p]) => !!t && (lang === 'he' ? inHebrew(t, p) : has(t, p))); };
 
   // ---------- Check-ups are kept apart by language: Hebrew number words are longer, so the same memory holds fewer ----------
@@ -308,8 +311,8 @@
   }
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
-    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, addCoins, level, pack, unpack,
-    heardName, heardOrder, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, daily, tips };
+    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, UNSURE, addCoins, level, pack, unpack,
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, daily, tips };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 // The practice activities. Each one is an async function that ends in Game.finish().
 // Game.expect holds the right answer for the current question, for the automatic play-through test.
 const Play = (() => {
-  const { C, ICON, Sound, Voice, sleep, tap, draw, ask, top, btn, face, rec, save, finish, gains, VILLAGER, panel, $ } = Game;
+  const { C, ICON, Sound, Voice, sleep, tap, draw, ask, begin, top, btn, unsure, face, rec, save, finish, gains, VILLAGER, panel, $ } = Game;
   const st = Game.st;
   const nm = Lang.name;
   const spread = (list) => C.shuffle(list);
@@ -10,7 +10,7 @@ const Play = (() => {
   async function readOrHear(title, text, keys, read, hear) {
     const n = (k) => (st.practice[k] || [0, 0])[1], first = n(keys[1]) < n(keys[0]) ? 'heard' : 'read';
     const b = { read: btn('read', `${L('Read')}<span>${read}</span>`, first === 'read' ? 'go' : ''), heard: btn('heard', `${L('Listen')}<span>${hear}</span>`, first === 'heard' ? 'go' : '') };
-    return ask(top(title) + `<p>${text}</p><div class="stackup">${first === 'read' ? b.read + b.heard : b.heard + b.read}</div><p class="small">${L('Try both on different days. The Progress page compares them.')}</p>`);
+    return begin(top(title) + `<p>${text}</p><div class="stackup">${first === 'read' ? b.read + b.heard : b.heard + b.read}</div><p class="small">${L('Try both on different days. The Progress page compares them.')}</p>`);
   }
 
   // ---------- Village Green: faces and names ----------
@@ -58,10 +58,10 @@ const Play = (() => {
       if (Voice.on && (await ask(head + `<div class="stackup">${Voice.mic(L('Say the name<span>3 coins if you remember it.</span>'))}${btn('pick', L('Pick from a list<span>2 coins if you get it right.</span>'))}</div>`)) === 'mic') {
         v = await Voice.answer(head, (t) => C.heardName(t, all, Lang.code), nm, L('Pick from a list')); aloud = v !== null;
       }
-      if (v === null) { const opts = spread([id, ...spread(st.met.filter((x) => x !== id)).slice(0, 3)]); v = await ask(head + `<div class="picks">${opts.map((o) => btn(o, nm(o))).join('')}</div>`); }
-      const ok = v === id; hits += ok; if (aloud) { spoken++; spokenHits += ok; } else { picked++; pickHits += ok; }
-      ok ? Sound.good() : Sound.bad();
-      await ask(top(ok ? L('Yes, that is {0}', nm(id)) : L('This is {0}', nm(id))) + face(id) + (ok ? '' : `<p class="no">${L('You said {0}. Take another look at {1}.', nm(v), nm(id))}</p>`) + btn('ok', L('Next'), 'go'));
+      if (v === null) { const opts = spread([id, ...spread(st.met.filter((x) => x !== id)).slice(0, 3)]); v = await ask(head + `<div class="picks">${opts.map((o) => btn(o, nm(o))).join('')}</div>${unsure()}`); }
+      const ok = v === id, open = v === C.UNSURE; hits += ok; if (aloud) { spoken++; spokenHits += ok; } else { picked++; pickHits += ok; }
+      if (ok) Sound.good(); else if (!open) Sound.bad();
+      await ask(top(ok ? L('Yes, that is {0}', nm(id)) : L('This is {0}', nm(id))) + face(id) + (ok ? '' : open ? `<p>${L('That is fine. Take another look at {0}.', nm(id))}</p>` : `<p class="no">${L('You said {0}. Take another look at {1}.', nm(v), nm(id))}</p>`) + btn('ok', L('Next'), 'go'));
     }
     if (picked && !(heard && st.captions)) rec(heard ? 'nameHeard' : 'nameRead', pickHits, picked);
     if (spoken) rec('nameSaid', spokenHits, spoken);
@@ -77,7 +77,7 @@ const Play = (() => {
     for (let i = 0; i < n; i++) {
       const g = spread(C.GOODS.filter((x) => x !== prev))[0]; prev = g;
       for (Game.expect = food.includes(g) ? 'food' : 'not'; ;) {
-        const v = await ask(top(L('Parcel {0} of {1}', i + 1, n)) + `<div class="face icon">${ICON[g]}</div><div class="two">${btn('food', L('Food'))}${btn('not', L('Not food'))}</div>`);
+        const v = await ask(top(L('Parcel {0} of {1}', i + 1, n)) + `<div class="face icon">${ICON[g]}</div><p class="name thing">${Lang.good(g)}</p><div class="two">${btn('food', L('Food'))}${btn('not', L('Not food'))}</div>`);
         if (v === Game.expect) break; Sound.bad();
       }
     }
@@ -87,7 +87,7 @@ const Play = (() => {
   async function market() {
     const L0 = Math.min(st.lv.orders, st.met.length), sizes = [...new Set([L0 - 1, L0, L0 + 1].map((n) => Math.max(2, Math.min(st.met.length, 8, n))))];
     const names = sizes.length === 3 ? ['Safe', 'Steady', 'Bold'] : ['Safe', 'Bold'], pays = sizes.length === 3 ? [4, 5, 7] : [4, 6], extra = st.built.includes('workshop') ? 1 : 0;
-    const k = +(await ask(top(L('How many orders will you take?')) + `<p>${L('Villagers will tell you what to send and where. You deliver from memory, so more orders pay better but are harder to hold. A delivery that is completely wrong costs 1 coin.')}</p><div class="stackup">${sizes.map((n, i) => btn(i, `${L(names[i])}: ${Lang.count(n, 'order')}<span>${L('{0} coins for each one you get right', pays[i] + extra)}</span>`, i === sizes.length - 2 ? 'go' : '')).join('')}</div>`));
+    const k = +(await begin(top(L('How many orders will you take?')) + `<p>${L('Villagers will tell you what to send and where. You deliver from memory, so more orders pay better but are harder to hold. A delivery that is completely wrong costs 1 coin. Choosing “I don’t remember” costs nothing.')}</p><div class="stackup">${sizes.map((n, i) => btn(i, `${L(names[i])}: ${Lang.count(n, 'order')}<span>${L('{0} coins for each one you get right', pays[i] + extra)}</span>`, i === sizes.length - 2 ? 'go' : '')).join('')}</div>`));
     const n = sizes[k], full = pays[k] + extra, list = C.orders(n, st.met), noted = new Set();
     for (let i = 0; i < list.length; i++) {
       const o = list[i], clip = `o_${VILLAGER[o.who].v}_${o.good}_${o.place}`, words = Lang.order(o); let again = 1;
@@ -105,37 +105,40 @@ const Play = (() => {
         const r = await Voice.answer(head, (t) => { const x = C.heardOrder(t, Lang.code); return x.good && x.place ? x : null; }, Lang.order, L('Choose from a list'));
         if (r) ({ good, place } = r);
       }
-      if (!good) good = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for?', nm(o.who))}</h3><div class="picks">${C.GOODS.map((g) => btn(g, ICON[g] + Lang.good(g))).join('')}</div>`);
+      if (!good) good = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for?', nm(o.who))}</h3><div class="picks">${C.GOODS.map((g) => btn(g, ICON[g] + Lang.good(g))).join('')}</div>${unsure()}`);
       Game.expect = o.place;
-      if (!place) place = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('Where should the {0} go?', Lang.good(good))}</h3><div class="picks">${C.PLACES.map((p) => btn(p, Lang.place(p))).join('')}</div>`);
-      const got = C.pay(o, good, place, full), ok = got === full; sum += got; right += ok; marks += ok ? 1 : got > 0 ? 0.5 : 0;
-      ok ? Sound.good() : Sound.bad(); if (ok) World.send(o.place);
-      await ask(top(L(ok ? 'Delivered' : got > 0 ? 'Half right' : 'Not quite')) + face(o.who) + `<p class="${ok ? 'yes' : 'no'}">${L('{0} asked for: {1}.', nm(o.who), Lang.order(o))}</p>` + btn('ok', L(q + 1 < n ? 'Next delivery' : 'Finish'), 'go'));
+      if (!place) place = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${good === C.UNSURE ? L('Where should it go?') : L('Where should the {0} go?', Lang.good(good))}</h3><div class="picks">${C.PLACES.map((p) => btn(p, Lang.place(p))).join('')}</div>${unsure()}`);
+      const got = C.pay(o, good, place, full), ok = got === full, open = good === C.UNSURE || place === C.UNSURE; sum += got; right += ok; marks += ok ? 1 : got > 0 ? 0.5 : 0;
+      if (ok) { Sound.good(); World.send(o.place); } else if (!open) Sound.bad();
+      await ask(top(L(ok ? 'Delivered' : got > 0 ? 'Half right' : open ? 'That is fine' : 'Not quite')) + face(o.who) + `<p class="${ok ? 'yes' : open ? 'tell' : 'no'}">${L('{0} asked for: {1}.', nm(o.who), Lang.order(o))}</p>` + btn('ok', L(q + 1 < n ? 'Next delivery' : 'Finish'), 'go'));
     }
     rec('orders', right, n);
     const sc = right / n; if (n >= st.lv.orders || sc < 0.5) st.lv.orders = C.level(st.lv.orders, sc, 2, 7);
     await finish('market', Math.max(0, sum), [[L('Orders exactly right'), L('{0} of {1}', right, n)], [L('Notes used'), noted.size]], '', [marks / L0, right]);
   }
 
-  // ---------- Sky Dock: lantern paths (eyes only, no sound) ----------
+  // ---------- Sky Dock: lantern paths. Animals pop up without a sound, so the path is remembered by eye ----------
   async function dock() {
-    const box = $('lamps'); draw(top(L('Guide the airships in')) + `<p id="l-msg" role="status">${L('Lanterns will light up one at a time. When they stop, tap them in the same order.')}</p><div class="row">${btn('ok', L('Show me the first path'), 'go')}</div>`, 'low'); World.time(1);
+    const box = $('lamps'), start = () => draw(top(L('Guide the airships in')) + `<p id="l-msg" role="status">${L('Small animals are hiding in the lanterns. They will pop up one at a time. When they stop, tap the same lanterns in the same order.')}</p><div class="row">${btn('ok', L('Show me the first path'), 'go')}${btn('demo', L('Show me how'), 'how')}</div>`, 'low'); start(); World.time(1);
     box.hidden = false; box.className = World.ok ? '' : 'plain';
-    box.innerHTML = World.LAMPS.map((_, i) => `<button data-v="${i}" aria-label="${L('Lantern {0}', i + 1)}" disabled></button>`).join('');
+    box.innerHTML = World.LAMPS.map((_, i) => `<button data-v="${i}" aria-label="${L('Lantern {0}', i + 1)}" disabled><span class="pet"></span></button>`).join('');
     const els = [...box.children], put = () => els.forEach((b, i) => { const p = World.lampAt(i); b.style.left = p[0] + 'px'; b.style.top = p[1] + 'px'; }); put(); addEventListener('resize', put);
     const light = (i, on) => { els[i].classList.toggle('lit', on); World.lamp(i, on); };
-    const show = async (p) => { for (const i of p) { light(i, true); await sleep(750); light(i, false); await sleep(300); } };
-    await tap();
-    const say = (t) => { draw(`<p id="l-msg" role="status" style="font-size:21px"><b>${t}</b></p>`, 'low'); }; let ships = 0, sum = 0, best = 0, part = 0;
+    const show = async (p) => { for (const i of p) { light(i, true); await sleep(850); light(i, false); await sleep(300); } };
+    // Every airship brings the animals out of different lanterns, so it is always the place that has to be remembered.
+    const hide = () => spread(Animals.names).forEach((n, i) => { els[i].querySelector('.pet').innerHTML = Animals.draw(n); });
+    while ((await tap()).v === 'demo') { box.hidden = true; await Demo.show('dock'); box.hidden = false; start(); }
+    const say = (t, more) => { draw(`<p id="l-msg" role="status" style="font-size:21px"><b>${t}</b></p>${more || ''}`, 'low'); };
+    const both = { contains: (b) => box.contains(b) || panel.contains(b) }; let ships = 0, sum = 0, best = 0, part = 0;
     try {
       for (let r = 0; r < 3; r++) {
-        const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; say(L('Airship {0} of 3. Watch the lanterns.', r + 1)); await sleep(1100); await show(p);
-        say(L('Hold it in mind.')); await sleep(2000); say(L('Your turn. Tap {0} lanterns in the same order.', p.length)); els.forEach((b) => { b.disabled = false; });
-        let ok = true, k = 0;
-        for (const i of p) { Game.expect = String(i); const v = +(await tap(box)).v; light(v, true); setTimeout(() => light(v, false), 350); if (v !== i) { ok = false; break; } k++; await sleep(120); }
+        const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; hide(); say(L('Airship {0} of 3. Watch who pops up.', r + 1)); await sleep(1100); await show(p);
+        say(L('Hold it in mind.')); await sleep(2000); say(L('Your turn. Tap {0} lanterns in the same order.', p.length), unsure()); els.forEach((b) => { b.disabled = false; });
+        let ok = true, open = false, k = 0;
+        for (const i of p) { Game.expect = String(i); const a = (await tap(both)).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } Sound.pop(); light(v, true); setTimeout(() => light(v, false), 550); if (v !== i) { els[v].classList.add('oops'); setTimeout(() => els[v].classList.remove('oops'), 550); ok = false; break; } k++; await sleep(120); }
         els.forEach((b) => { b.disabled = true; }); part += ok ? 1 : (k / p.length) * 0.6;
-        if (ok) { ships++; sum += p.length + 1 + extra; best = Math.max(best, p.length); Sound.good(); World.arrive(); say(L('Safely home.')); st.lv.lamps = C.level(st.lv.lamps, 1, 2, 9); await sleep(1900); }
-        else { Sound.bad(); say(L('That one drifted off course. This was the path.')); await sleep(1300); await show(p); st.lv.lamps = C.level(st.lv.lamps, 0, 2, 9); await sleep(700); }
+        if (ok) { ships++; sum += p.length + 1 + extra; best = Math.max(best, p.length); Sound.good(); World.arrive(); say(L('Safely home.')); st.lv.lamps = C.level(st.lv.lamps, 1, 2, 9); await sleep(600); p.forEach((i) => { light(i, true); els[i].classList.add('yay'); }); await sleep(1700); p.forEach((i) => { light(i, false); els[i].classList.remove('yay'); }); await sleep(200); }
+        else { if (!open) Sound.bad(); say(L(open ? 'That is fine. This was the path.' : 'That one drifted off course. This was the path.')); await sleep(1300); await show(p); st.lv.lamps = C.level(st.lv.lamps, 0, 2, 9); await sleep(700); }
         save();
       }
     } finally { removeEventListener('resize', put); box.hidden = true; World.time(1 - st.turns / Game.maxTurns()); }
@@ -144,23 +147,24 @@ const Play = (() => {
   }
 
   // ---------- Bell Tower: tunes (ears only, nothing lights up) ----------
+  const NAME = ['Deep', 'Low', 'Middle', 'High'];
+  const art = (s) => `<svg viewBox="0 0 100 100" style="width:${s}%"><defs><linearGradient id="bl"><stop offset="0" stop-color="#e9f0f4"/><stop offset=".35" stop-color="#94a3ad"/><stop offset=".75" stop-color="#39444c"/><stop offset="1" stop-color="#3fe0f5"/></linearGradient></defs><path d="M50 6a7 7 0 0 1 7 8c18 5 22 22 23 42l8 16H12l8-16c1-20 5-37 23-42a7 7 0 0 1 7-8z" fill="url(#bl)"/><circle cx="50" cy="82" r="8" fill="#94a3ad"/></svg>`;
+  const bellRow = (one) => `<div class="bells" dir="ltr">${NAME.map((c, i) => one(i, art(100 - i * 14) + L(c))).join('')}</div>`;
   async function bell() {
-    const NAME = ['Deep', 'Low', 'Middle', 'High'];
-    const art = (s) => `<svg viewBox="0 0 100 100" style="width:${s}%"><defs><linearGradient id="bl"><stop offset="0" stop-color="#e9f0f4"/><stop offset=".35" stop-color="#94a3ad"/><stop offset=".75" stop-color="#39444c"/><stop offset="1" stop-color="#3fe0f5"/></linearGradient></defs><path d="M50 6a7 7 0 0 1 7 8c18 5 22 22 23 42l8 16H12l8-16c1-20 5-37 23-42a7 7 0 0 1 7-8z" fill="url(#bl)"/><circle cx="50" cy="82" r="8" fill="#94a3ad"/></svg>`;
-    const bells = (off) => `<div class="bells" dir="ltr">${NAME.map((c, i) => btn(i, art(100 - i * 14) + L(c), '', off ? 'disabled' : '')).join('')}</div>`;
-    draw(top(L('Remember the tune')) + `<p>${L('Tap the bells to hear them. When you know them, listen to a tune and play it back.')}</p>${bells()}${btn('go', L('I know the bells'), 'go')}`);
+    const bells = (off) => bellRow((i, t) => btn(i, t, '', off ? 'disabled' : ''));
+    const start = () => draw(top(L('Remember the tune')) + `<p>${L('Tap the bells to hear them. When you know them, listen to a tune and play it back.')}</p>${bells()}<div class="row">${btn('go', L('I know the bells'), 'go')}${btn('demo', L('Show me how'), 'how')}</div>`); start();
     const ring = (i) => { Sound.bell(i); const b = panel.querySelectorAll('.bells button')[i]; if (b) { b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 260); } };
-    for (let v; (v = (await tap()).v) !== 'go';) ring(+v);
+    for (let v; (v = (await tap()).v) !== 'go';) { if (v === 'demo') { await Demo.show('bell'); start(); } else ring(+v); }
     let good = 0, sum = 0, best = 0, part = 0;
     for (let r = 0; r < 3; r++) {
       const t = []; while (t.length < st.lv.bells) { const x = Math.floor(Math.random() * 4); if (t.length < 2 || x !== t[t.length - 1] || x !== t[t.length - 2]) t.push(x); }
       const play = async () => { for (const i of t) { Sound.bell(i); await sleep(800); } };
       draw(top(L('Tune {0} of 3', r + 1)) + `<div class="ear">${ICON.ear}<span>${L('Listen')}</span></div>${bells(true)}`); await sleep(900); await play(); await sleep(900);
-      draw(top(L('Tune {0} of 3', r + 1)) + `<p><b>${L('Your turn.')}</b>${L(' Play {0} bells in the same order.', t.length)}</p>${bells()}`);
-      let ok = true, k = 0; for (const i of t) { Game.expect = String(i); const v = +(await tap()).v; ring(v); if (v !== i) { ok = false; break; } k++; } part += ok ? 1 : (k / t.length) * 0.6; await sleep(900);
+      draw(top(L('Tune {0} of 3', r + 1)) + `<p><b>${L('Your turn.')}</b>${L(' Play {0} bells in the same order.', t.length)}</p>${bells()}${unsure()}`);
+      let ok = true, open = false, k = 0; for (const i of t) { Game.expect = String(i); const a = (await tap()).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } ring(v); if (v !== i) { ok = false; break; } k++; } part += ok ? 1 : (k / t.length) * 0.6; await sleep(900);
       if (ok) { good++; sum += t.length + 2; best = Math.max(best, t.length); }
       st.lv.bells = C.level(st.lv.bells, ok ? 1 : 0, 2, 9); save();
-      if (!ok) { draw(top(L('Not that one')) + `<p>${L('Here is how it went.')}</p>${bells(true)}`); for (const i of t) { ring(i); await sleep(800); } } else { Sound.good(); draw(top(L('That is the tune')) + bells(true)); }
+      if (!ok) { draw(top(L(open ? 'That is fine' : 'Not that one')) + `<p>${L('Here is how it went.')}</p>${bells(true)}`); for (const i of t) { ring(i); await sleep(800); } } else { Sound.good(); draw(top(L('That is the tune')) + bells(true)); }
       await sleep(1100);
     }
     rec('bells', good, 3);
@@ -205,9 +209,9 @@ const Play = (() => {
       for (let i = 0; i < t.q.length; i++) {
         const [q, right, ...wrong] = t.q[i]; Game.expect = right;
         const opts = spread([right, ...wrong]);
-        const v = opts[+(await ask(`<div class="top"><h2>${t.title}</h2></div><p class="small">${L('Question {0} of {1}', i + 1, t.q.length)}</p><h3>${q}</h3><div class="stackup">${opts.map((o, k) => btn(k, o)).join('')}</div>`))];
-        const ok = v === right; hits += ok; ok ? Sound.good() : Sound.bad();
-        await ask(`<div class="top"><h2>${L(ok ? 'That is right' : 'Not quite')}</h2></div><p>${q}</p><p class="${ok ? 'yes' : 'no'}">${right}</p>` + btn('ok', L('Next'), 'go'));
+        const a = await ask(`<div class="top"><h2>${t.title}</h2></div><p class="small">${L('Question {0} of {1}', i + 1, t.q.length)}</p><h3>${q}</h3><div class="stackup">${opts.map((o, k) => btn(k, o)).join('')}${unsure()}</div>`);
+        const open = a === C.UNSURE, ok = !open && opts[+a] === right; hits += ok; if (ok) Sound.good(); else if (!open) Sound.bad();
+        await ask(`<div class="top"><h2>${L(ok ? 'That is right' : open ? 'That is fine' : 'Not quite')}</h2></div><p>${q}</p><p class="${ok ? 'yes' : open ? 'tell' : 'no'}">${right}</p>` + btn('ok', L('Next'), 'go'));
       }
       if (p.mode !== 'both') rec(p.mode === 'heard' ? 'taleHeard' : 'taleRead', hits, t.q.length);
       if (told) {
@@ -235,5 +239,5 @@ const Play = (() => {
     st.double = spread(open).sort((a, b) => (st.last[a] || 0) - (st.last[b] || 0)).slice(0, st.built.includes('square') ? 2 : 1);
     save();
   }
-  return { green, market, dock, bell, inn, evening };
+  return { green, market, dock, bell, inn, evening, bells: (more) => bellRow((i, t) => `<button ${more(i)}>${t}</button>`) };
 })();

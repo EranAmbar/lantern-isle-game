@@ -4,7 +4,8 @@
 //   device  this browser only
 // Wherever that is, a copy also stays in this browser, so a lost connection loses nothing.
 const Store = (() => {
-  const OLD = 'lantern-isle-v1', WHO = 'lantern-isle-who', LIST = 'lantern-isle-players', copy = (id) => OLD + ':' + id;
+  // These names stay the same in every version. A changed name would leave people's games behind.
+  const OLD = 'lantern-isle-v1', BUILD = '2026-12-25', before = (id) => OLD + ':' + id + ':before', WHO = 'lantern-isle-who', LIST = 'lantern-isle-players', copy = (id) => OLD + ':' + id;
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const drop = (k) => { try { localStorage.removeItem(k); } catch (e) { /* nothing to remove */ } };
@@ -87,11 +88,14 @@ const Store = (() => {
     async open(id, pin) {
       const o = await place.open(id, pin), c = get(copy(id));
       // Changes that never reached the shared place are joined in now.
-      const st = c && c.dirty && c.state ? Core.merge(c.state, o.state) : o.state; enter(o, st, !!pin); return st;
+      let st = c && c.dirty && c.state ? Core.merge(c.state, o.state) : o.state; const b = get(before(id)); st = Core.rescue(st, b && b.state);
+      // The first time a new version opens a game, the game is put aside as it was.
+      if (st.build !== BUILD) { if (b) drop(before(id)); put(before(id), { date: Core.dayKey(new Date()), build: st.build || '', state: st }); }
+      enter(o, st, !!pin); return st;
     },
     // Called after every change in the game.
     save(st) {
-      if (!who) return; state = st; st.at = Date.now();
+      if (!who) return; state = st; st.at = Date.now(); st.build = BUILD;
       X.stored = put(copy(who.id), { dirty: place !== device, state: st });
       if (place !== device) { clearTimeout(timer); timer = setTimeout(X.push, 1500); }
     },
@@ -113,9 +117,11 @@ const Store = (() => {
     },
     async board() { return who ? place.board(who) : []; },
     async pin(p) { who.token = (await home.ask('pin', { id: who.id, token: who.token, pin: p })).token; put(WHO, { id: who.id, name: who.name, pin: !!p }); },
+    // After "Start over" the old game is really gone from this device.
+    forget() { if (who) drop(before(who.id)); },
     async remove() {
       const w = who; await place.remove(w); who = state = null; clearTimeout(timer);
-      drop(copy(w.id)); drop(WHO); put(LIST, (get(LIST) || []).filter((p) => p.id !== w.id));
+      drop(copy(w.id)); drop(before(w.id)); drop(WHO); put(LIST, (get(LIST) || []).filter((p) => p.id !== w.id));
     },
     async leave() { try { await within(X.push(), 3000); } catch (e) { /* the copy here is sent next time */ } who = state = null; },
   };
@@ -123,6 +129,8 @@ const Store = (() => {
     who = { id: w.id, name: w.name, rev: w.rev, token: w.token }; state = st; X.trouble = '';
     put(LIST, (get(LIST) || []).filter((p) => p.id !== w.id).concat({ id: w.id, name: w.name })); put(WHO, { id: w.id, name: w.name, pin });
     X.stored = put(copy(w.id), { dirty: false, state: st });
+    // Asks the browser not to clear this page to save space. Firefox would put up a question, so it is left out there.
+    if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) X.push(); });
   return X;

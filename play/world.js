@@ -194,7 +194,9 @@
   // Profiles must run upwards, or the surface ends up inside out.
   const lathe = (pts, n) => new T.LatheGeometry((pts[0][1] > pts[pts.length - 1][1] ? pts.slice().reverse() : pts).map(([r, y]) => new T.Vector2(r, y)), n || 18);
   let BODY;
-  function person(i, size) {
+  // `who` is a villager from content.js: the figure gets the same skin, hair and clothes as in the pictures.
+  const TONE = ['#dfa27c', '#cb8a62', '#b0724a', '#8e5836', '#663c26', '#4a2a1c'];
+  function person(i, size, who) {
     BODY = BODY || {
       thigh: lathe([[0.001, 0.05], [0.085, 0.02], [0.098, -0.1], [0.088, -0.25], [0.062, -0.42], [0.056, -0.47], [0.001, -0.48]]),
       shin: lathe([[0.001, 0.03], [0.058, 0], [0.07, -0.1], [0.062, -0.22], [0.04, -0.38], [0.036, -0.44], [0.001, -0.45]]),
@@ -202,29 +204,35 @@
       fore: lathe([[0.001, 0.02], [0.046, -0.01], [0.049, -0.08], [0.036, -0.2], [0.029, -0.27], [0.001, -0.275]]),
       trunk: lathe([[0.001, -0.08], [0.125, -0.06], [0.155, 0.02], [0.135, 0.14], [0.128, 0.2], [0.155, 0.32], [0.188, 0.44], [0.18, 0.52], [0.11, 0.58], [0.055, 0.62], [0.05, 0.7], [0.001, 0.71]], 24),
       coat: lathe([[0.225, -0.43], [0.242, -0.44], [0.236, -0.42], [0.21, -0.15], [0.182, 0.0], [0.142, 0.16], [0.13, 0.2]], 24),
-      head: sculpt(60, 64), hair: null, hand: new T.SphereGeometry(0.04, 12, 10), foot: new T.SphereGeometry(0.06, 14, 10), joint: new T.SphereGeometry(1, 16, 12), collar: new T.TorusGeometry(0.082, 0.026, 10, 28), belt: new T.TorusGeometry(0.137, 0.014, 8, 32),
+      head: new T.SphereGeometry(1, 28, 22), cap: new T.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, 1.62), beard: new T.SphereGeometry(1, 22, 14, 0.25, Math.PI - 0.5, 1.72, 0.95), lip: new T.TorusGeometry(0.034, 0.0045, 8, 18, 2.2), brow: new T.TorusGeometry(0.03, 0.0052, 6, 12, 1.5), hand: new T.SphereGeometry(0.04, 12, 10), foot: new T.SphereGeometry(0.06, 14, 10), joint: new T.SphereGeometry(1, 16, 12), collar: new T.TorusGeometry(0.082, 0.026, 10, 28), belt: new T.TorusGeometry(0.137, 0.014, 8, 32),
     };
-    if (!BODY.hair) {
-      // Short hair: the scalp part of the same head, lifted slightly.
-      const g = BODY.head.clone(), q = g.attributes.position, n = g.attributes.normal, keep = [], ix = g.index.array, on = (k) => { const y = q.getY(k), z = q.getZ(k), x = Math.abs(q.getX(k)); return y > (z > 0 ? -0.02 + Math.min(1, z / 0.5) * 0.5 + (x > 0.45 ? -0.12 : 0) : -0.02 + (z / 0.8) * 0.55); };
-      for (let k = 0; k < ix.length; k += 3) if (on(ix[k]) && on(ix[k + 1]) && on(ix[k + 2])) keep.push(ix[k], ix[k + 1], ix[k + 2]);
-      for (let k = 0; k < q.count; k++) { const u = 0.055 + 0.006 * Math.sin(q.getX(k) * 26 + q.getZ(k) * 7); q.setXYZ(k, q.getX(k) + n.getX(k) * u, q.getY(k) + n.getY(k) * (u + 0.02), q.getZ(k) + n.getZ(k) * u); }
-      g.setIndex(keep); g.computeVertexNormals(); BODY.hair = g;
-    }
     const cloth = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: C3(c), metalness: 0.25, roughness: 0.72, side: T.DoubleSide }, o));
-    const skin = new T.MeshStandardMaterial({ color: C3('#a5b0b8'), metalness: 0.8, roughness: 0.4 }), wear = cloth(['#2f3a42', '#4a3a30', '#26404a', '#3d4249'][i % 4]), legs = cloth('#191e23'), boot = cloth('#0d0f12', { metalness: 0.6, roughness: 0.35 }), hair = cloth(['#16181b', '#8d959b', '#3a2a22', '#c4c9cd'][(i * 3) % 4], { metalness: 0.45, roughness: 0.5 });
+    const soft = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: C3(c), metalness: 0, roughness: 0.6 }, o));
+    const v = who || { skin: 1, hc: '#5c4030', hair: 'short', cloth: '#7a4a2c', extra: ['collar'] }, extra = v.extra || [];
+    const skin = soft(TONE[v.skin]), wear = soft(v.cloth, { roughness: 0.85, side: T.DoubleSide }), legs = cloth('#191e23'), boot = cloth('#0d0f12', { metalness: 0.6, roughness: 0.35 }), hair = soft(v.hc, { roughness: 0.7 }), dark = soft('#1c1310', { roughness: 0.18 }), white = soft('#f4efe8', { roughness: 0.3 });
     const at = (x, y, z, ...m) => { const g = group(...m); g.position.set(x, y, z); return g; }, knob = (r, m, x, y, z) => { const k = mesh(BODY.joint, m, x, y, z); k.scale.setScalar(r); k.castShadow = r > 0.06; return k; };
     const P = { g: new T.Group(), seed: i * 1.7 };
     const leg = (x) => { const foot = mesh(BODY.foot, boot, 0, -0.455, 0.045); foot.scale.set(0.85, 0.66, 1.95); const shin = mesh(BODY.shin, legs); shin.scale.set(1.12, 1, 1.12); const knee = at(0, -0.44, 0, shin, knob(0.066, legs), knob(0.05, boot, 0, -0.42, 0), foot); return { knee, hip: at(x, 0, 0, mesh(BODY.thigh, legs), knob(0.086, legs), knee) }; };
     const arm = (x) => { const hand = mesh(BODY.hand, skin, 0, -0.3, 0.004); hand.scale.set(0.62, 1.4, 0.95); const thumb = mesh(BODY.hand, skin, x > 0 ? -0.022 : 0.022, 0.005, 0.03); thumb.scale.set(0.35, 0.62, 0.35); hand.add(thumb); const sleeve = mesh(BODY.fore, wear); sleeve.scale.set(1.12, 0.93, 1.12); const elbow = at(0, -0.285, 0, sleeve, knob(0.051, wear), hand); return { elbow, hand, sh: at(x, 0.49, 0, mesh(BODY.arm, wear), knob(0.064, wear, 0, 0.004, 0), elbow) }; };
     P.l = leg(-0.085); P.r = leg(0.085); P.al = arm(-0.19); P.ar = arm(0.19);
-    const skull = mesh(BODY.head, skin), lock = mesh(BODY.hair, hair); P.head = at(0, 0.79, 0.022, skull, lock); P.head.children.forEach((m) => m.scale.setScalar(0.122));
-    for (const k of [-1, 1]) { const e = knob(0.022, skin, k * 0.088, -0.012, -0.008); e.scale.set(0.009, 0.026, 0.015); P.head.add(e); }
-    if (i % 3 === 0) P.head.add(knob(0.045, hair, 0, 0.045, -0.13));
-    const trunk = mesh(BODY.trunk, wear), collar = mesh(BODY.collar, i % 3 === 1 ? cloth('#a84a12') : wear, 0, 0.575, 0.005), neck = mesh(new T.CylinderGeometry(0.05, 0.062, 0.17, 18), skin, 0, 0.64, 0.004), belt = mesh(BODY.belt, boot, 0, 0.19, 0); trunk.scale.set(1.05, 1, 0.72); collar.rotation.x = Math.PI / 2 + 0.12; belt.rotation.x = Math.PI / 2; belt.scale.y = 0.74;
+    // A round, friendly face: open eyes, light brows and a smile
+    const oval = (m, x, y, z, sx, sy, sz) => { const k = mesh(BODY.joint, m, x, y, z); k.scale.set(sx, sy, sz); k.castShadow = false; return k; };
+    const skull = mesh(BODY.head, skin); skull.scale.set(0.102, 0.12, 0.106); P.head = at(0, 0.8, 0.02, skull, oval(skin, 0, -0.012, 0.106, 0.014, 0.015, 0.016));
+    for (const k of [-1, 1]) {
+      const brow = mesh(BODY.brow, hair, k * 0.04, 0.022, 0.092); brow.rotation.set(-0.3, k * 0.35, 0.82); brow.castShadow = false;
+      P.head.add(oval(white, k * 0.038, 0.016, 0.088, 0.019, 0.021, 0.012), oval(dark, k * 0.037, 0.015, 0.0965, 0.0105, 0.012, 0.006), oval(white, k * 0.037 + 0.004, 0.02, 0.102, 0.0028, 0.0028, 0.002), oval(skin, k * 0.102, -0.004, -0.004, 0.012, 0.026, 0.017), brow);
+    }
+    const lip = mesh(BODY.lip, soft('#8c3f38'), 0, -0.024, 0.0985); lip.rotation.set(0.1, 0, Math.PI + 0.47); lip.castShadow = false; P.head.add(lip);
+    if (v.hair !== 'bald') { const lock = mesh(BODY.cap, hair, 0, 0.007, -0.003); lock.scale.set(0.114, 0.134, 0.121); lock.rotation.x = -0.62; P.head.add(lock); }
+    if (v.hair === 'bun') P.head.add(oval(hair, 0, 0.125, -0.045, 0.042, 0.04, 0.042));
+    if (v.hair === 'long' || v.hair === 'bob' || v.hair === 'braid') P.head.add(oval(hair, 0, v.hair === 'bob' ? -0.045 : -0.09, -0.052, 0.108, v.hair === 'bob' ? 0.085 : 0.14, 0.062));
+    if (v.hair === 'curly') for (let k = 0; k < 9; k++) { const w = k * 0.7; P.head.add(oval(hair, Math.cos(w) * 0.085, 0.07 + 0.035 * Math.sin(k * 2.1), -0.02 - Math.abs(Math.sin(w)) * 0.07 + (k % 3) * 0.02, 0.04, 0.04, 0.04)); }
+    if (extra.includes('beard') || extra.includes('longbeard')) { const long = extra.includes('longbeard'), b = mesh(BODY.beard, hair, 0, long ? -0.012 : 0.004, 0.004); b.scale.set(0.11, long ? 0.18 : 0.135, 0.114); P.head.add(b); }
+    if (extra.includes('cap') || extra.includes('hat')) { const felt = soft('#2c3f4c', { roughness: 0.9 }), top = mesh(BODY.cap, felt, 0, 0.038, -0.006); top.scale.set(0.118, 0.105, 0.12); top.rotation.x = -0.12; P.head.add(top, oval(felt, 0, 0.045, extra.includes('hat') ? 0 : 0.075, extra.includes('hat') ? 0.165 : 0.085, 0.008, extra.includes('hat') ? 0.165 : 0.085)); }
+    const trunk = mesh(BODY.trunk, wear), collar = mesh(BODY.collar, extra.includes('scarf') || extra.includes('collar') ? soft('#d2691e', { roughness: 0.9 }) : wear, 0, 0.575, 0.005), neck = mesh(new T.CylinderGeometry(0.05, 0.062, 0.17, 18), skin, 0, 0.64, 0.004), belt = mesh(BODY.belt, boot, 0, 0.19, 0); trunk.scale.set(1.05, 1, 0.72); collar.rotation.x = Math.PI / 2 + 0.12; belt.rotation.x = Math.PI / 2; belt.scale.y = 0.74;
     P.chest = at(0, 0, 0, trunk, collar, neck, belt, P.al.sh, P.ar.sh, P.head); P.hips = at(0, 0.93, 0, P.chest, P.l.hip, P.r.hip);
     const coat = mesh(BODY.coat, wear); coat.scale.z = 0.8; coat.scale.y = i % 3 === 2 ? 0.55 : 1; P.hips.add(coat);
-    const seam = mesh(new T.BoxGeometry(0.012, 0.36, 0.01), boot, 0.01, 0.38, 0.1); seam.rotation.x = -0.09; P.chest.add(seam); for (let b = 0; b < 4; b++) P.chest.add(knob(0.009, skin, 0.03, 0.24 + b * 0.08, 0.103 + b * 0.008));
+    const seam = mesh(new T.BoxGeometry(0.012, 0.36, 0.01), boot, 0.01, 0.38, 0.1); seam.rotation.x = -0.09; P.chest.add(seam); for (let b = 0; b < 4; b++) P.chest.add(knob(0.009, white, 0.03, 0.24 + b * 0.08, 0.103 + b * 0.008));
     P.g.add(P.hips); P.g.scale.setScalar(size); return P;
   }
   function walk(P, ph) {
@@ -517,7 +525,7 @@
     people(list) {
       if (!ok) return;
       while (walkers.length < Math.min(10, list.length)) {
-        const i = walkers.length, w = person(i + 2, 0.74 + (i % 3) * 0.03); Object.assign(w, { lane: i % lanes.length, u: ((i * 0.37) % 0.9) + 0.05, dir: i % 2 ? 1 : -1, v: 0.82 + (i % 4) * 0.09, ph: i * 2, off: i % 2 ? 0.24 : -0.24, rest: i % 3 === 0 ? 3 : 0, how: 'talk' });
+        const i = walkers.length, w = person(i + 2, 0.74 + (i % 3) * 0.03, list[i]); Object.assign(w, { lane: i % lanes.length, u: ((i * 0.37) % 0.9) + 0.05, dir: i % 2 ? 1 : -1, v: 0.82 + (i % 4) * 0.09, ph: i * 2, off: i % 2 ? 0.24 : -0.24, rest: i % 3 === 0 ? 3 : 0, how: 'talk' });
         w.len = lanes[w.lane].getLength(); const p = lanes[w.lane].getPointAt(w.u); w.g.position.set(p.x, 0.03, p.z); stand(w, 0, ''); folk.add(w.g); walkers.push(w);
       }
       while (walkers.length > Math.min(10, list.length)) folk.remove(walkers.pop().g);

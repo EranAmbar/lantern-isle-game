@@ -7,10 +7,10 @@ const Game = (() => {
   // ---------- Saved progress ----------
   const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
-    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, born: Date.now(), at: 0 });
+    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, shone: 0, born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
-  const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, fresh(), o); };
+  const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, C.upgrade(o || {}, fresh())); };
   const save = () => Store.save(st);
   function rec(key, hits, total) { const p = (st.practice[key] = st.practice[key] || [0, 0]); p[0] += hits; p[1] += total; save(); }
 
@@ -45,7 +45,7 @@ const Game = (() => {
     const list = $('places').firstElementChild; World.shift(0, slim && list ? H / 2 - ($('hud').getBoundingClientRect().bottom + list.getBoundingClientRect().top) / 2 : 0);
   }
   function draw(html, cls) {
-    panel.className = cls || ''; panel.innerHTML = html; panel.hidden = false; panel.scrollTop = 0;
+    panel.className = cls || ''; panel.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; Film.start(panel);
     $('hud').hidden = $('places').hidden = true; $('tags').hidden = true;
     aim();
     panel.focus({ preventScroll: true });
@@ -57,7 +57,7 @@ const Game = (() => {
   const unsure = (label, cls) => btn(C.UNSURE, label || L('I don’t remember'), 'unsure ' + (cls || ''));
   // The first screen of a place. "Show me how" plays its demo and comes back here.
   const begin = async (html) => { for (;;) { const v = await ask(html + btn('demo', L('Show me how'), 'how')); if (v !== 'demo') return v; await Demo.show(Game.where); } };
-  const face = (id) => `<div class="face">${Faces.portrait(VILLAGER[id])}</div>`;
+  const face = (id) => Film.face(id);
 
   // ---------- Pictures ----------
   const ICON = {
@@ -94,7 +94,7 @@ const Game = (() => {
       volume(v) { st.vol = v; if (out) out.gain.value = v * v * 1.7; },
       stop() { on.forEach((n) => { try { n.stop(); } catch (e) { /* already over */ } }); on = []; },
       play(buf, at, from, len) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
-      async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); } },
+      async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); Film.talk(document.body.classList.contains('speaking')); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); Film.talk(false); } },
       // One number a second, timed by the sound card.
       async digits(list) { const t = ctx.currentTime + 0.15; list.forEach((d, i) => { const m = Lang.voice['d' + d]; S.play(words[Lang.code], t + i, m[0] - 0.04, m[1] + 0.1); }); await sleep(list.length * 1000 + 50); },
       async tale(id) { const k = Lang.code + id, b = (tales[k] = tales[k] || (await live(S.file(id)))); S.play(b, ctx.currentTime + 0.05, 0); await sleep(b.duration * 1000); },
@@ -189,7 +189,7 @@ const Game = (() => {
       $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button></div>`;
       $('b-build').onclick = () => run(shop); $('b-fam').onclick = () => run(Family.board); $('b-prog').onclick = () => run(() => Progress.show()); $('b-set').onclick = () => run(settings);
       const open = SPOTS.filter(([k]) => k !== 'bell' || st.built.includes('bell'));
-      const one = ([k, n, sub]) => { const no = why(k), p = plan(); return `<button data-go="${k}" class="${!no && st.double.includes(k) ? 'double' : ''}" ${no ? 'disabled' : ''}>${L(n)}<small>${L(no || sub)}</small>${!no && st.double.includes(k) ? '<span class="badge">' + L('Pays double') + '</span>' : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
+      const one = ([k, n, sub]) => { const no = why(k), p = plan(); return `<button data-go="${k}" class="${!no && st.double.includes(k) ? 'double' : ''}" ${no ? 'disabled' : ''}>${L(n)}<small>${L(no || sub)}</small>${no || k === 'light' ? '' : Levels.small(k)}${!no && st.double.includes(k) ? '<span class="badge">' + L('Pays double') + '</span>' : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
       const slim = innerWidth <= 760 || innerHeight <= 520 || !World.ok;
       const say = msg || (st.met.length < 4 ? L('Start at the Village Green to meet the villagers.') : st.turns === 1 ? L('The sun is low. One turn left today.') : slim ? L('Where to next, {0}?', esc(Store.who.name)) : L('{0} turns of daylight left. Where to next, {1}?', st.turns, esc(Store.who.name)));
       $('tags').hidden = slim; $('tags').innerHTML = slim ? '' : open.map(one).join('');
@@ -226,10 +226,10 @@ const Game = (() => {
     const x2 = st.double.includes(k), got = x2 ? base * 2 : base;
     st.coins = C.addCoins(st.coins, got); st.earned += got; st.turns--; st.last[k] = st.day; st.lastPlace = k;
     if (x2) st.double = st.double.filter((d) => d !== k);
-    const p = points ? Family.score(k, ...points) : { lines: [], note: '' };
-    save(); Sound.good();
-    await ask(top(L('Well done'), false) + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}` + btn('ok', L(st.turns ? 'Back to the island' : 'Evening is here'), 'go'));
-    hub();
+    const p = points ? Family.score(k, ...points) : { lines: [], note: '' }, g = points ? Levels.add(k, ...points, p.record) : null;
+    save(); Sound.good(); if (g) g.chime();
+    await ask(top(L('Well done'), false) + (g ? g.html : '') + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}` + btn('ok', L(st.turns ? 'Back to the island' : 'Evening is here'), 'go'));
+    await Levels.cheer(g); hub();
   }
   const gains = (list) => list.map(([a, b]) => `<li class="pts"><span>${a}</span><b dir="ltr">${b}</b></li>`).join('');
 
@@ -256,10 +256,11 @@ const Game = (() => {
   }
 
   // ---------- Settings ----------
-  const WHERE = { home: 'Your progress is saved on the computer at home that runs the game, with a copy on this device. Any phone at home can open it.', claude: 'Your progress is saved in your Claude account, with a copy on this device. Open the same link on another device to go on from there.', device: 'Your progress is saved only in this browser, on this device. Clearing the browser erases it. To move to another phone or computer, copy a code here and restore it there.' };
+  const WHERE = { home: 'Your progress is saved on the computer at home that runs the game, with a copy on this device. Any phone at home can open it.', claude: 'Your progress is saved in your Claude account, with a copy on this device. Open the same link on another device to go on from there.', device: 'Your progress is saved only in this browser, on this device. Clearing the browser erases it, and some browsers clear it by themselves when you have not played for a week or more. So copy a backup code after each check-up. The code also moves your game to another phone or computer.' };
   const langs = (id) => `<div class="tabs" role="group" aria-label="Language / שפה" id="${id}"><button data-v="lang-en" lang="en" dir="ltr" aria-pressed="${!Lang.he}">English</button><button data-v="lang-he" lang="he" dir="rtl" aria-pressed="${Lang.he}">עברית</button></div>`;
   // Changes the language everywhere, and brings in its recordings if the sound is already on.
   async function speak(code, chosen) { Lang.set(code, chosen); if (Store.who) { st.lang = Lang.code; save(); } if (Sound.ready) try { await Sound.need(); } catch (e) { /* words then appear without sound */ } }
+  const copyCode = () => navigator.clipboard.writeText(C.pack(st)).then(() => true, () => false);
   async function settings(note) {
     const bad = Store.trouble || !Store.stored;
     draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}${btn('how', L('How to play'))}</div>
@@ -284,9 +285,9 @@ const Game = (() => {
       if (v === 'how') return Demo.list();
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
       if (v === 'test') await Sound.say('i_Orla');
-      if (v === 'copy') { const code = C.pack(st); try { await navigator.clipboard.writeText(code); msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); } catch (e) { $('s-code').value = code; $('s-code').select(); msg(L('Copy the code from the box above.')); } }
+      if (v === 'copy') { if (await copyCode()) msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); else { $('s-code').value = C.pack(st); $('s-code').select(); msg(L('Copy the code from the box above.')); } }
       if (v === 'restore') { const o = C.unpack($('s-code').value); if (!o) msg(L('That code does not work. Check that you pasted all of it.')); else { refill(Object.assign(o, { born: Date.now(), lang: Lang.code })); save(); setup(); return hub(L('Welcome back. Your progress is restored.')); } }
-      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, share: st.share, shareCheck: st.shareCheck }); save(); setup(); return hub(); }
+      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
       if (v === 'remove' && twice(v, el, L('Yes, remove {0}', Store.who.name), L('This removes the player from the list, with the island, points and check-up results.'))) { try { await Store.remove(); return enter(); } catch (e) { msg(Family.trouble(e)); } }
     }
   }
@@ -329,5 +330,5 @@ const Game = (() => {
     World.init($('c')); World.onframe = place; setup(); World.go('title'); title();
     addEventListener('resize', () => { if (Game.where === 'hub' && panel.hidden && check.hidden) hub(); else aim(); });
   }
-  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
+  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
 })();

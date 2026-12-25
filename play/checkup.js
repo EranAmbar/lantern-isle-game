@@ -144,7 +144,9 @@ const Checkup = (() => {
     s.ans = first.length >= 4 ? Math.round(C.median(first) * 100) / 100 : null;
     Game.st.sessions.push(s); save(); label = '';
     const n = C.mine(Game.st.sessions, Lang.code).length, nx = Lang.date(Game.plan().next);
-    await page(n < 3 ? L('Session {0} of 3 is saved', n) : L(n === 3 ? 'Your baseline is ready' : 'Your check-up is saved'), `<p>${L(n === 1 ? 'That was the warm-up. The next two sessions make your baseline.' : n === 2 ? 'One more session to go.' : n === 3 ? 'From now on, each check-up is compared with this starting point.' : 'See how it compares with your baseline.')} ${L('Your next session opens on {0}.', `<b>${nx}</b>`)}</p>`, L(n < 3 ? 'Back to the island' : 'See my progress'));
+    // On the website the results live in this browser only, so this is the moment to keep a copy.
+    const keep = Store.kind === 'device'; let told = '';
+    while ((await ask(`<h2>${n < 3 ? L('Session {0} of 3 is saved', n) : L(n === 3 ? 'Your baseline is ready' : 'Your check-up is saved')}</h2><p>${L(n === 1 ? 'That was the warm-up. The next two sessions make your baseline.' : n === 2 ? 'One more session to go.' : n === 3 ? 'From now on, each check-up is compared with this starting point.' : 'See how it compares with your baseline.')} ${L('Your next session opens on {0}.', `<b>${nx}</b>`)}</p>${keep ? `<p>${L('Your results are saved in this browser only, and some browsers clear a page you have not opened for a week or more. Copy a backup code and send it to yourself.')}</p><p role="status"><b>${told}</b></p>` : ''}<div class="row">${btn('ok', L(n < 3 ? 'Back to the island' : 'See my progress'), 'go')}${keep ? btn('copy', L('Copy a backup code')) : ''}</div>`)) === 'copy') told = (await Game.copyCode()) ? L('Copied. Paste it somewhere safe, such as an email to yourself.') : L('This browser did not allow copying. You can find the code in Settings.');
     check.hidden = true; World.sleep(false);
     return n < 3 ? Game.hub() : Progress.show('check');
   }

@@ -227,13 +227,29 @@
     return { sum, days };
   }
   // Adds one finished activity. `score` runs from 0 to 1; `value` is what the graphs show, such as the longest path.
+  // The latest 600 results are kept as they are. Of the days before that, the best result of each place stays,
+  // so the graphs reach back for years while the save stays small.
+  function shorten(log) {
+    if (log.length <= 600) return log;
+    const best = new Map(); log.slice(0, -600).forEach((e) => { const k = e[0] + e[1], o = best.get(k); if (!o || e[3] > o[3] || (e[3] === o[3] && e[2] > o[2])) best.set(k, e); });
+    return [...best.values(), ...log.slice(-600)];
+  }
   function addResult(st, today, kind, score, value) {
     const had = st.top[kind], record = had !== undefined && value > had, points = pointsFor(score, record);
     st.top[kind] = had === undefined ? value : Math.max(had, value);
-    st.log.push([today, kind, Math.round(Math.max(0, Math.min(1, score)) * 100), value]); if (st.log.length > 600) st.log.splice(0, st.log.length - 600);
+    st.log.push([today, kind, Math.round(Math.max(0, Math.min(1, score)) * 100), value]); st.log = shorten(st.log);
     (st.pts[today] = st.pts[today] || []).push(points);
     const old = addDays(today, -120); Object.keys(st.pts).forEach((d) => { if (d < old) delete st.pts[d]; });
     return { points, record };
+  }
+  // ---------- Levels: each visit lights one to three lanterns, five lanterns make a level, and a level is never lost ----------
+  const STRING = 5, lanterns = (score) => 1 + (score >= 0.5) + (score >= 0.85);
+  const levelOf = (n) => ({ level: 1 + Math.floor((n || 0) / STRING), lit: (n || 0) % STRING });
+  // Games saved before there were levels start with the lanterns of their earlier visits.
+  function glowFrom(log) { const g = {}; (log || []).forEach(([, k, s]) => { g[k] = (g[k] || 0) + lanterns(s / 100); }); return g; }
+  function shine(st, kind, score) {
+    const from = st.glow[kind] || 0, more = lanterns(score); st.glow[kind] = from + more;
+    return { from, more, before: levelOf(from), after: levelOf(from + more) };
   }
   // What the rest of the family may see of a player. Check-up results only join if the player said so.
   const KINDS = ['green', 'market', 'dock', 'bell', 'inn'];
@@ -264,11 +280,25 @@
     const [x, y] = (a.at || 0) >= (b.at || 0) ? [a, b] : [b, a], out = Object.assign({}, y, x);
     const join = (p, q, key) => { const seen = new Set(p.map(key)); return p.concat(q.filter((e) => !seen.has(key(e)))); };
     out.sessions = join(x.sessions || [], y.sessions || [], (s) => s.date + (s.lang || 'en')).sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0));
-    out.log = join(x.log || [], y.log || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0)).slice(-600);
+    out.log = join(x.log || [], y.log || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0)); out.log = shorten(out.log);
     out.pts = Object.assign({}, y.pts); Object.entries(x.pts || {}).forEach(([d, l]) => { if (!out.pts[d] || l.length >= out.pts[d].length) out.pts[d] = l; });
     out.top = Object.assign({}, y.top, x.top); Object.entries(y.top || {}).forEach(([k, v]) => { out.top[k] = Math.max(v, out.top[k]); });
+    const g = x.glow || glowFrom(x.log), h = y.glow || glowFrom(y.log); out.glow = Object.assign({}, h, g); Object.keys(h).forEach((k) => { out.glow[k] = Math.max(h[k], out.glow[k]); });
     out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
     return out;
+  }
+  // A game saved by any earlier version, made ready for this one. It only adds: nothing a player has done is taken out,
+  // and parts this version does not know stay in, in case a newer one wrote them.
+  function upgrade(old, fresh) {
+    const o = Object.assign({}, fresh, old), kind = (x) => (Array.isArray(x) ? 'list' : x === null ? 'null' : typeof x);
+    Object.keys(fresh).forEach((k) => { if (fresh[k] !== null && kind(o[k]) !== kind(fresh[k])) o[k] = fresh[k]; });
+    o.lv = Object.assign({}, fresh.lv, o.lv); o.glow = o.glow || glowFrom(o.log); return o;
+  }
+  // The copy from before an update goes back in if the game has lost something since. After "Start over" it stays out.
+  function rescue(now, before) {
+    if (!before || !now || (now.born || 0) !== (before.born || 0)) return now;
+    const n = (x) => (x || []).length, less = n(now.sessions) < n(before.sessions) || n(now.met) < n(before.met) || n(now.built) < n(before.built) || (!n(now.log) && n(before.log));
+    return less ? merge(now, before) : now;
   }
   // The best result of each day, for the graphs.
   function daily(log, kind) {
@@ -311,8 +341,8 @@
   }
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
-    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, UNSURE, addCoins, level, pack, unpack,
-    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, daily, tips };
+    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, upgrade, rescue, daily, tips };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

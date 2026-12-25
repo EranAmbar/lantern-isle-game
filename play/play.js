@@ -29,7 +29,7 @@ const Play = (() => {
     const ids = news.concat(old).slice(0, Math.min(8, Math.max(st.lv.names, news.length)));
     ids.forEach((id) => { st.seen[id] = st.day; });
 
-    const g = C.cardGame(ids), back = ICON.lantern;
+    const g = C.cardGame(ids), back = ICON.lantern; await Game.live(Film.ready(ids));
     draw(top(L('Find the pairs')) + `<p id="g-msg" role="status">${L('Turn over two cards. Match a face with its name.')}</p><div class="cards">${g.cards.map((c, i) => `<button class="card" data-v="${i}" aria-label="${L('Card {0}, face down', i + 1)}"><span class="back">${back}</span><span class="front"></span></button>`).join('')}</div>`, 'wide');
     const grid = panel.querySelector('.cards'), els = [...grid.children];
     const fit = () => { const flat = innerHeight <= 520, w = panel.clientWidth - 40, h = innerHeight - (flat ? 126 : innerWidth > 760 ? 250 : 230); let best = [0, 4]; for (let c = 2; c <= 8; c++) { const r = Math.ceil(els.length / c), s = Math.min((w - (c - 1) * 10) / c, (h - (r - 1) * 10) / r, 190); if ((flat || els.length % c === 0) && s > best[0]) best = [s, c]; } grid.style.gridTemplateColumns = `repeat(${best[1]}, ${Math.floor(best[0])}px)`; };
@@ -38,7 +38,7 @@ const Play = (() => {
     const msg = (t) => { $('g-msg').textContent = t; };
     const flip = async (i) => {
       const c = g.cards[i], el = els[i]; el.disabled = true;
-      el.querySelector('.front').innerHTML = c.kind === 'face' ? Faces.portrait(VILLAGER[c.id]) : heard && !st.captions ? ICON.ear : nm(c.id);
+      el.querySelector('.front').innerHTML = c.kind === 'face' ? Film.photo(c.id) : heard && !st.captions ? ICON.ear : nm(c.id);
       el.classList.add('up'); el.setAttribute('aria-label', `${L('Card {0}', i + 1)}, ${c.kind === 'face' ? L('a face') : heard ? L('a spoken name') : nm(c.id)}`);
       if (c.kind === 'name' && heard) await Sound.say('n_' + c.id); else await sleep(260);
     };
@@ -77,7 +77,7 @@ const Play = (() => {
     for (let i = 0; i < n; i++) {
       const g = spread(C.GOODS.filter((x) => x !== prev))[0]; prev = g;
       for (Game.expect = food.includes(g) ? 'food' : 'not'; ;) {
-        const v = await ask(top(L('Parcel {0} of {1}', i + 1, n)) + `<div class="face icon">${ICON[g]}</div><p class="name thing">${Lang.good(g)}</p><div class="two">${btn('food', L('Food'))}${btn('not', L('Not food'))}</div>`);
+        const v = await ask(top(L('Parcel {0} of {1}', i + 1, n)) + `<div class="face icon">${Film.good(g)}</div><p class="name thing">${Lang.good(g)}</p><div class="two">${btn('food', L('Food'))}${btn('not', L('Not food'))}</div>`);
         if (v === Game.expect) break; Sound.bad();
       }
     }
@@ -105,7 +105,7 @@ const Play = (() => {
         const r = await Voice.answer(head, (t) => { const x = C.heardOrder(t, Lang.code); return x.good && x.place ? x : null; }, Lang.order, L('Choose from a list'));
         if (r) ({ good, place } = r);
       }
-      if (!good) good = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for?', nm(o.who))}</h3><div class="picks">${C.GOODS.map((g) => btn(g, ICON[g] + Lang.good(g))).join('')}</div>${unsure()}`);
+      if (!good) good = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${L('What did {0} ask for?', nm(o.who))}</h3><div class="picks">${C.GOODS.map((g) => btn(g, Film.photo(g) + Lang.good(g))).join('')}</div>${unsure()}`);
       Game.expect = o.place;
       if (!place) place = await ask(top(L('Delivery {0} of {1}', q + 1, n)) + face(o.who) + note + `<h3>${good === C.UNSURE ? L('Where should it go?') : L('Where should the {0} go?', Lang.good(good))}</h3><div class="picks">${C.PLACES.map((p) => btn(p, Lang.place(p))).join('')}</div>${unsure()}`);
       const got = C.pay(o, good, place, full), ok = got === full, open = good === C.UNSURE || place === C.UNSURE; sum += got; right += ok; marks += ok ? 1 : got > 0 ? 0.5 : 0;
@@ -123,10 +123,10 @@ const Play = (() => {
     box.hidden = false; box.className = World.ok ? '' : 'plain';
     box.innerHTML = World.LAMPS.map((_, i) => `<button data-v="${i}" aria-label="${L('Lantern {0}', i + 1)}" disabled><span class="pet"></span></button>`).join('');
     const els = [...box.children], put = () => els.forEach((b, i) => { const p = World.lampAt(i); b.style.left = p[0] + 'px'; b.style.top = p[1] + 'px'; }); put(); addEventListener('resize', put);
-    const light = (i, on) => { els[i].classList.toggle('lit', on); World.lamp(i, on); };
-    const show = async (p) => { for (const i of p) { light(i, true); await sleep(850); light(i, false); await sleep(300); } };
+    const reel = (i) => els[i].querySelector('.reel'), light = (i, on, clip) => { els[i].classList.toggle('lit', on); World.lamp(i, on); if (on) Film.play(reel(i), clip || 'hi', clip ? 'loop' : 'once'); };
+    const show = async (p) => { for (const i of p) { light(i, true); await sleep(1250); light(i, false); await sleep(280); } };
     // Every airship brings the animals out of different lanterns, so it is always the place that has to be remembered.
-    const hide = () => spread(Animals.names).forEach((n, i) => { els[i].querySelector('.pet').innerHTML = Animals.draw(n); });
+    const hide = () => spread(Animals.names).forEach((n, i) => { els[i].querySelector('.pet').innerHTML = Film.reel(n); Film.play(reel(i), 'hi', 'ready'); });
     while ((await tap()).v === 'demo') { box.hidden = true; await Demo.show('dock'); box.hidden = false; start(); }
     const say = (t, more) => { draw(`<p id="l-msg" role="status" style="font-size:21px"><b>${t}</b></p>${more || ''}`, 'low'); };
     const both = { contains: (b) => box.contains(b) || panel.contains(b) }; let ships = 0, sum = 0, best = 0, part = 0;
@@ -135,9 +135,9 @@ const Play = (() => {
         const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; hide(); say(L('Airship {0} of 3. Watch who pops up.', r + 1)); await sleep(1100); await show(p);
         say(L('Hold it in mind.')); await sleep(2000); say(L('Your turn. Tap {0} lanterns in the same order.', p.length), unsure()); els.forEach((b) => { b.disabled = false; });
         let ok = true, open = false, k = 0;
-        for (const i of p) { Game.expect = String(i); const a = (await tap(both)).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } Sound.pop(); light(v, true); setTimeout(() => light(v, false), 550); if (v !== i) { els[v].classList.add('oops'); setTimeout(() => els[v].classList.remove('oops'), 550); ok = false; break; } k++; await sleep(120); }
+        for (const i of p) { Game.expect = String(i); const a = (await tap(both)).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } Sound.pop(); const right = v === i; light(v, true, right ? '' : 'oops'); if (!right) els[v].classList.add('oops'); setTimeout(() => { light(v, false); els[v].classList.remove('oops'); }, right ? 620 : 900); if (!right) { ok = false; break; } k++; await sleep(120); }
         els.forEach((b) => { b.disabled = true; }); part += ok ? 1 : (k / p.length) * 0.6;
-        if (ok) { ships++; sum += p.length + 1 + extra; best = Math.max(best, p.length); Sound.good(); World.arrive(); say(L('Safely home.')); st.lv.lamps = C.level(st.lv.lamps, 1, 2, 9); await sleep(600); p.forEach((i) => { light(i, true); els[i].classList.add('yay'); }); await sleep(1700); p.forEach((i) => { light(i, false); els[i].classList.remove('yay'); }); await sleep(200); }
+        if (ok) { ships++; sum += p.length + 1 + extra; best = Math.max(best, p.length); Sound.good(); World.arrive(); say(L('Safely home.')); st.lv.lamps = C.level(st.lv.lamps, 1, 2, 9); await sleep(600); p.forEach((i) => { light(i, true, 'yay'); els[i].classList.add('yay'); }); await sleep(2000); p.forEach((i) => { light(i, false); els[i].classList.remove('yay'); }); await sleep(200); }
         else { if (!open) Sound.bad(); say(L(open ? 'That is fine. This was the path.' : 'That one drifted off course. This was the path.')); await sleep(1300); await show(p); st.lv.lamps = C.level(st.lv.lamps, 0, 2, 9); await sleep(700); }
         save();
       }
@@ -172,7 +172,7 @@ const Play = (() => {
   }
 
   // ---------- Inn: stories and conversations, read or heard now and asked about in the evening ----------
-  const talk = (t) => `<div class="talk">${t.say.map(([w, x]) => `<p><span class="mini">${Faces.portrait(VILLAGER[w])}</span><span><b>${nm(w)}</b>${x}</span></p>`).join('')}</div>`;
+  const talk = (t) => `<div class="talk">${t.say.map(([w, x]) => `<p><span class="mini">${Film.photo(w)}</span><span><b>${nm(w)}</b>${x}</span></p>`).join('')}</div>`;
   const text = (t) => (t.kind === 'story' ? `<p class="story">${t.say[0][1]}</p>` : talk(t));
   async function inn() {
     const t = Lang.tales.slice().sort((a, b) => (st.tales[a.id] || 0) - (st.tales[b.id] || 0))[0], story = t.kind === 'story';
@@ -223,16 +223,16 @@ const Play = (() => {
         const n = told.filter(Boolean).length; if (!self) rec('taleTold', n, facts.length); st.coins += n; st.earned += n;
       }
       st.coins += hits * 3; st.earned += hits * 3; st.pending.shift(); st.lastPlace = '';
-      const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)); save();
-      await ask(top(t.title, false) + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${hits * 3 + (told ? told.filter(Boolean).length : 0)}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}` + btn('ok', L('Go on'), 'go'));
+      const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)), g = Levels.add('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100), got.record); save(); g.chime();
+      await ask(top(t.title, false) + g.html + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${hits * 3 + (told ? told.filter(Boolean).length : 0)}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}` + btn('ok', L('Go on'), 'go')); await Levels.cheer(g);
     }
     const morning = 1 + (st.built.includes('library') ? 1 : 0), left = 8 - st.built.length;
-    const v = await ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${st.coins}</b></li>${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${L('This is a good place to stop for today. Your island is saved.')}</p>${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}</div>`);
+    const v = await ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${st.coins}</b></li>${st.shone ? `<li><span>${L('Lanterns lit today')}</span><b>${st.shone}</b></li>` : ''}${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${L('This is a good place to stop for today. Your island is saved.')}</p>${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}</div>`);
     if (v === 'next') dawn();
     Game.hub();
   }
   function dawn() {
-    st.day++; st.earned = 0; st.turns = Game.maxTurns(); st.notes = Math.min(6, st.notes + 1 + (st.built.includes('library') ? 1 : 0));
+    st.day++; st.earned = st.shone = 0; st.turns = Game.maxTurns(); st.notes = Math.min(6, st.notes + 1 + (st.built.includes('library') ? 1 : 0));
     if (st.built.includes('orchard')) st.coins += 8;
     const open = Game.SPOTS.map((s) => s[0]).filter((k) => k !== 'light' && (k !== 'bell' || st.built.includes('bell')));
     // The places you have left longest pay double, so every kind of memory gets its turn.

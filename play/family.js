@@ -89,7 +89,7 @@ const Family = (() => {
     const before = C.ranking(everyone(), week()), r = C.addResult(st, today(), kind, value, amount), after = C.ranking(everyone(), week());
     if (st.share) { Store.save(st); Store.push().then(refresh); }
     const goal = st.share && before.rows.length > 1 && before.total < before.goal && after.total >= after.goal; if (goal) World.party();
-    return { lines: [[r.record ? L('Points, with a personal record') : L('Points'), '+' + r.points]], note: goal ? L('The family has reached this week’s goal together!') : standing() };
+    return { record: r.record, lines: [[r.record ? L('Points, with a personal record') : L('Points'), '+' + r.points]], note: goal ? L('The family has reached this week’s goal together!') : standing() };
   }
 
   const PLACE = { green: ['Faces and names', (v) => v + '%'], market: ['Spoken orders', (v) => Lang.count(v, 'order')], dock: ['Lantern paths', (v) => Lang.count(v, 'lantern')], bell: ['Bell tunes', (v) => Lang.count(v, 'bell')], inn: ['Stories and talks', (v) => v + '%'] };

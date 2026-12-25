@@ -49,7 +49,7 @@ const Progress = (() => {
       return Chart.html({ title: L(name), note: L({ green: 'Names right at the end', inn: 'Answers right', market: 'Most orders right', dock: 'Longest path', bell: 'Longest tune' }[k]), points: days.map(([d, y]) => ({ label: Lang.date(d, true), y })), max: pc ? 100 : 5, show: (y, short) => (short && !pc ? String(y) : show(y)) });
     }).join('');
     const line = (k, name) => { const [h, t] = st.practice[k] || [0, 0], pc = t ? Math.round((h / t) * 100) : 0; return `<div class="pair"><span>${L(name)}</span><div class="bar"><i style="width:${pc}%"></i></div><b>${t ? L('{0} of {1}', h, t) : L('Not played')}</b></div>`; };
-    return `<h3>${L('Your best each day')}</h3>` + (charts ? `<p class="small">${L('One dot for each day you played. Touch a graph to read any point.')}</p><div class="charts">${charts}</div>` : `<p>${L('Your graphs appear here after you play the same activity on two different days.')}</p>`)
+    return Levels.list() + `<hr><h3>${L('Your best each day')}</h3>` + (charts ? `<p class="small">${L('One dot for each day you played. Touch a graph to read any point.')}</p><div class="charts">${charts}</div>` : `<p>${L('Your graphs appear here after you play the same activity on two different days.')}</p>`)
       + `<hr><h3>${L('Reading and listening')}</h3>` + line('nameRead', 'Names read') + line('nameHeard', 'Names heard') + line('taleRead', 'Stories read') + line('taleHeard', 'Stories heard') + (Voice.has || st.practice.nameSaid ? line('nameSaid', 'Names spoken') : '') + (Voice.has || st.practice.taleTold ? line('taleTold', 'Details retold') : '') + `<p>${compare()}</p>`
       + `<p class="small">${L('Practice scores rise as you learn the game, so they do not count toward your check-up results.')}</p>`;
   }

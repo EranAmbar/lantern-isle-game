@@ -94,7 +94,12 @@ button.unsure { background: none; border-color: #8d93a3; } .keys .unsure { grid-
 /* Portraits: they breathe, look around, blink, and speak while their voice plays */
 .face { width: min(270px, 34vh, 60vw); border-radius: 24px; overflow: hidden; align-self: center; flex: none; border: 1px solid var(--line); }
 .face svg { width: 100%; height: auto; }
-.face.icon { padding: 26px; background: var(--card); width: min(210px, 28vh, 56vw); } .name.thing { font-size: 44px; }
+.face { position: relative; } .photo { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-select: none; }
+.face.film { aspect-ratio: 1; background: #6d8b95; } .face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } .face video.on { opacity: 1; }
+.face video::-webkit-media-controls { display: none !important; } .face video.talk, .face video.talk.on { opacity: 0; transition: opacity .12s; } .speaking .face video.talk.on { opacity: 1; }
+/* One cell of a grid of pictures. film.js moves the grid, so it looks like a film */
+.reel { display: block; position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; } .reel img { position: absolute; left: 0; top: 0; max-width: none; height: auto; }
+.face.icon { padding: 4px; background: var(--card); width: min(210px, 28vh, 56vw); } .name.thing { font-size: 44px; }
 .hd { animation: nod 7s ease-in-out infinite var(--d, 0s); }
 .bd { animation: breathe 3.8s ease-in-out infinite var(--d, 0s); }
 .lid { opacity: 0; animation: blink 4.6s linear infinite var(--d, 0s); }
@@ -111,7 +116,7 @@ button.unsure { background: none; border-color: #8d93a3; } .keys .unsure { grid-
 .ear svg { width: 42px; height: 42px; }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
 .picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; text-align: center; padding: 12px 8px; }
-.picks svg { width: 58px; height: 58px; }
+.picks svg, .picks .photo { width: 72px; height: 72px; object-fit: contain; }
 .yes, .no, .tell { border-radius: 16px; padding: 13px 17px; font-weight: 600; border: 1.5px solid; }
 .yes { background: var(--right); border-color: #3fe0f58c; }
 .no { background: var(--wrong); border-color: #ff8a338c; }
@@ -148,10 +153,10 @@ button.unsure { background: none; border-color: #8d93a3; } .keys .unsure { grid-
 #lamps button { position: absolute; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; padding: 0; background: transparent; border: 2px solid transparent; opacity: 1; }
 #lamps button:not(:disabled) { border-color: #ffffff8c; }
 #lamps button.lit { border-color: var(--cyan); }
-#lamps button.lit { z-index: 2; } #lamps .pet { width: 162%; }
+#lamps button.lit { z-index: 2; } #lamps .pet { width: 236%; }
 /* The animal that lives in a lantern: hidden, then up it pops */
-.pet { position: absolute; left: 50%; top: 50%; width: 124%; pointer-events: none; opacity: 0; transform: translate(-50%, -20%) scale(.2); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; filter: drop-shadow(0 6px 10px #0008); }
-.lit > .pet { opacity: 1; transform: translate(-50%, -64%) scale(1); }
+.pet { position: absolute; left: 50%; top: 50%; width: 190%; pointer-events: none; opacity: 0; transform: translate(-50%, -20%) scale(.2); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; filter: drop-shadow(0 6px 10px #0008); }
+.lit > .pet { opacity: 1; transform: translate(-50%, -60%) scale(1); }
 .oops > .pet svg { animation: oops .22s linear 2; } .yay > .pet svg { animation: yay .5s ease-in-out infinite alternate; }
 @keyframes oops { 25% { transform: translateX(-9%); } 75% { transform: translateX(9%); } }
 @keyframes yay { from { transform: rotate(-9deg); } to { transform: translateY(-9%) rotate(9deg); } }
@@ -160,6 +165,24 @@ button.unsure { background: none; border-color: #8d93a3; } .keys .unsure { grid-
 .bells button { padding: 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .bells svg { width: 100%; max-width: 110px; }
 .bells button.lit { background: #14444d; border-color: var(--cyan); }
+
+/* Levels: a string of five lanterns for each place */
+.warm { font-size: 22px; font-weight: 600; line-height: 1.4; }
+.glow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 18px; }
+.glow b { display: block; font-size: 20px; } .glow span { color: var(--soft); font-size: 17px; }
+.string { display: flex; gap: 6px; background: linear-gradient(#5b5f6b, #5b5f6b) 0 5px / 100% 2px no-repeat; }
+.string svg { width: 34px; height: 49px; overflow: visible; }
+.cord { stroke: #5b5f6b; stroke-width: 2; } .cap { fill: #6d7280; } .glass { fill: #14161b; stroke: #6d7280; stroke-width: 2; } .fire { fill: none; }
+.on .cap { fill: #c98a2e; } .on .glass { fill: #ff9d3c; stroke: #ffd58a; } .on .fire { fill: #fff3cf; } svg.on { filter: drop-shadow(0 0 7px #ff9d3c99); }
+.new .glass, .new .fire, .new .cap { animation: kindle .5s ease-out both; animation-delay: calc(.5s + var(--i) * .35s); } .string .new { animation: hop .5s ease-out both; animation-delay: calc(.5s + var(--i) * .35s); }
+@keyframes kindle { from { fill: #14161b; stroke: #6d7280; } } @keyframes hop { 0% { transform: none; filter: none; } 45% { transform: translateY(-5px) scale(1.18); } }
+.lv { display: flex; align-items: center; gap: 9px; margin-top: 5px; font: 700 15px/1 var(--text); text-transform: none; color: var(--ink); } .lv i { display: flex; gap: 4px; }
+.lv u { width: 9px; height: 13px; border-radius: 45%; border: 1.5px solid #8d92a0; } .lv u.on { background: #ff9d3c; border-color: #ffd58a; }
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; } .levels .small { grid-column: 1 / -1; }
+.sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.sky svg { position: absolute; bottom: -100px; width: calc(58px * var(--s)); animation: rise 6s cubic-bezier(.35, .1, .6, 1) var(--d) both; } .sky .cord { display: none; }
+@keyframes rise { 0% { transform: none; opacity: 0; } 12% { opacity: .95; } 80% { opacity: .9; } 100% { transform: translate(var(--x), var(--up)); opacity: 0; } }
+@media (max-width: 620px) { .glow { grid-template-columns: 1fr; gap: 10px; } .warm { font-size: 20px; } }
 
 /* Demos: a small copy of the real screen, and a hand that shows what to press */
 .tellme { font-size: 22px; font-weight: 600; line-height: 1.4; }
@@ -296,3 +319,4 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
   #check .mid > .board { grid-column: 2; grid-row: 1 / span 6; width: calc(100vh - 80px); justify-self: center; } #check .mid:has(> .board) > .row { flex-direction: column; align-items: stretch; }
   #check .mid:has(> .face):has(> .picks) > * { grid-column: 1; } #check .mid:has(> .face) > .picks { grid-column: 2; grid-row: 1 / span 6; align-content: start; } #check .mid:has(> .face) > .picks button { min-height: 56px; }
 }
+@media (max-height: 560px) { #panel:has(> .string) .face { width: 78px; } }

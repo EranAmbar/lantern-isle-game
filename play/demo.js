@@ -10,14 +10,14 @@ const Demo = (() => {
   const no = () => `<button data-d="no" class="unsure">${L('I don’t remember')}</button>`;
   const card = (id, front) => `<span class="card" data-d="${id}"><span class="back">${ICON.lantern}</span><span class="front">${front}</span></span>`;
   const LAN = [[14, 34], [38, 66], [50, 24], [74, 62], [88, 26]];
-  const lanterns = () => `<div class="lans">${LAN.map(([x, y], i) => `<span class="lan" data-d="${i}" style="left:${x}%;top:${y}%"><span class="pet">${Animals.draw(['frog', 'lion', 'cat', 'duck', 'monkey'][i])}</span></span>`).join('')}</div>`;
+  const lanterns = () => `<div class="lans">${LAN.map(([x, y], i) => `<span class="lan" data-d="${i}" style="left:${x}%;top:${y}%"><span class="pet">${Film.reel(['frog', 'lion', 'cat', 'duck', 'monkey'][i])}</span></span>`).join('')}</div>`;
   const SPOT = [[10, 12], [44, 6], [76, 16], [24, 44], [62, 46], [12, 74], [46, 78], [78, 72]];
 
   // Each step: what to read, what to show, and what the hand does.
   const STEPS = {
     green: () => [
       { say: L('First you meet a neighbor. Say the name aloud. It helps you remember.'), html: face('Dora') + `<p class="name">${nm('Dora')}</p>` },
-      { say: L('Next, find the pairs. Turn over two cards at a time: a face and its name.'), html: `<div class="cards">${card('a', Faces.portrait(VILLAGER.Dora))}${card('b', nm('Hugo'))}${card('c', Faces.portrait(VILLAGER.Hugo))}${card('d', nm('Dora'))}</div>`,
+      { say: L('Next, find the pairs. Turn over two cards at a time: a face and its name.'), html: `<div class="cards">${card('a', Film.photo('Dora'))}${card('b', nm('Hugo'))}${card('c', Film.photo('Hugo'))}${card('d', nm('Dora'))}</div>`,
         async go(d) {
           await d.press('a', 'up'); await d.press('b', 'up'); await d.wait(1300); d.off('a', 'up'); d.off('b', 'up'); await d.wait(700);
           await d.press('a', 'up'); await d.press('d', 'up'); await d.wait(400); d.on('a', 'gone'); d.on('d', 'gone'); Sound.good();
@@ -28,19 +28,19 @@ const Demo = (() => {
     market: () => [
       { say: L('Each villager asks for one thing and says where to send it. Listen well.'), html: face('Bram') + `<div class="ear">${ICON.ear}<span>${Lang.order({ good: 'bread', place: 'mill' })}</span></div>`,
         async go(d) { await d.wait(500); await d.hear(() => Sound.say('o_m_bread_mill')); } },
-      { say: L('Then a quick job: sort parcels into food and not food.'), html: `<div class="face icon">${ICON.honey}</div><p class="name thing">${Lang.good('honey')}</p><div class="two">${pick('food', L('Food'))}${pick('not', L('Not food'))}</div>`,
+      { say: L('Then a quick job: sort parcels into food and not food.'), html: `<div class="face icon">${Film.good('honey')}</div><p class="name thing">${Lang.good('honey')}</p><div class="two">${pick('food', L('Food'))}${pick('not', L('Not food'))}</div>`,
         async go(d) {
           await d.press('food', 'got'); await d.wait(900); d.off('food', 'got');
-          d.box.querySelector('.icon').innerHTML = ICON.rope; d.box.querySelector('.thing').textContent = Lang.good('rope'); await d.wait(900); await d.press('not', 'got');
+          d.box.querySelector('.icon').innerHTML = Film.good('rope'); Film.start(d.box); d.box.querySelector('.thing').textContent = Lang.good('rope'); await d.wait(900); await d.press('not', 'got');
         } },
-      { say: L('Now deliver from memory. Choose the thing, and then the place.'), html: picks(['rope', 'bread', 'lamps'].map((g) => [g, ICON[g] + Lang.good(g)])) + picks(['inn', 'mill', 'farm'].map((p) => [p, Lang.place(p)])) + no(),
+      { say: L('Now deliver from memory. Choose the thing, and then the place.'), html: picks(['rope', 'bread', 'lamps'].map((g) => [g, Film.photo(g) + Lang.good(g)])) + picks(['inn', 'mill', 'farm'].map((p) => [p, Lang.place(p)])) + no(),
         async go(d) { await d.press('bread', 'got'); await d.wait(500); await d.press('mill', 'got'); Sound.good(); } },
     ],
     dock: () => [
       { say: L('Animals pop up from the lanterns, one at a time. Watch where each one is.'), html: lanterns(),
-        async go(d) { await d.wait(500); for (const i of [1, 2, 4]) { d.on(i, 'lit'); await d.wait(900); d.off(i, 'lit'); await d.wait(350); } } },
+        async go(d) { await d.wait(500); for (const i of [1, 2, 4]) { d.on(i, 'lit'); d.play(i, 'hi', 'once'); await d.wait(1250); d.off(i, 'lit'); await d.wait(300); } } },
       { say: L('When they stop, tap the same lanterns in the same order.'), html: lanterns(),
-        async go(d) { for (const i of [1, 2, 4]) { Sound.pop(); await d.press(i, 'lit'); await d.wait(250); d.off(i, 'lit'); } await d.wait(200); [1, 2, 4].forEach((i) => d.on(i, 'lit')); Sound.good(); } },
+        async go(d) { for (const i of [1, 2, 4]) { await d.press(i, 'lit', () => { Sound.pop(); d.play(i, 'hi', 'once'); }); await d.wait(250); d.off(i, 'lit'); } await d.wait(200); [1, 2, 4].forEach((i) => { d.on(i, 'lit'); d.play(i, 'yay', 'loop'); }); Sound.good(); } },
     ],
     bell: () => [
       { say: L('Listen to a short tune. Nothing lights up, so use your ears.'), html: `<div class="ear">${ICON.ear}<span>${L('Listen')}</span></div>` + Play.bells((i) => `data-d="${i}"`),
@@ -59,7 +59,7 @@ const Demo = (() => {
         async go(d) { await d.wait(500); await d.hear(() => Sound.digits([3, 8, 5])); await d.wait(500); let t = ''; for (const n of [3, 8, 5]) { await d.press(n, 'got', () => { t += n + ' '; d.box.querySelector('.typed').textContent = t; }); await d.wait(150); d.off(n, 'got'); } } },
       { say: L('Squares light up one at a time. Tap them in the same order.'), html: `<div class="board">${SPOT.map(([x, y], i) => `<button data-d="${i}" style="left:${x}%;top:${y}%"></button>`).join('')}</div>`,
         async go(d) { await d.wait(500); for (const i of [3, 1, 4]) { d.on(i, 'lit'); await d.wait(700); d.off(i, 'lit'); await d.wait(300); } await d.wait(400); for (const i of [3, 1, 4]) { await d.press(i, 'lit'); d.off(i, 'lit'); } } },
-      { say: L('You meet new people, and later choose their names. If you do not remember, say so. Please do not guess.'), html: face('Emil') + picks([['x', nm('Otis')], ['y', nm('Emil')], ['z', nm('Arlo')]]) + no(),
+      { say: L('You meet new people, and later choose their names. If you do not remember, say so. Please do not guess.'), html: `<div class="face">${Faces.portrait(VILLAGER.Emil)}</div>` + picks([['x', nm('Otis')], ['y', nm('Emil')], ['z', nm('Arlo')]]) + no(),
         async go(d) { await d.wait(500); await d.press('no', 'got'); } },
     ],
   };
@@ -69,7 +69,7 @@ const Demo = (() => {
     const box = panel.querySelector('.demo'), hand = box.querySelector('.hand'), el = (id) => box.querySelector(`[data-d="${id}"]`);
     let over = false; const check = () => { if (over || !box.isConnected) throw STOP; };
     const d = {
-      box, on(id, c) { check(); el(id).classList.add(c); }, off(id, c) { check(); el(id).classList.remove(c); },
+      box, play(id, clip, how) { Film.play(el(id).querySelector('.reel'), clip, how); }, on(id, c) { check(); el(id).classList.add(c); }, off(id, c) { check(); el(id).classList.remove(c); },
       async wait(ms) { check(); await sleep(ms); check(); }, async hear(fn) { check(); await fn(); check(); },
       async press(id, c, also) {
         check(); const a = el(id).getBoundingClientRect(), b = box.getBoundingClientRect(); hand.classList.add('seen');

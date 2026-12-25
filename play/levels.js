@@ -59,7 +59,7 @@ const Levels = (() => {
 
   // For the Progress page: every place, its level, and the best result so far.
   function list() {
-    const open = C.KINDS.filter((k) => k !== 'bell' || st.built.includes('bell'));
+    const open = C.KINDS.filter((k) => C.opened(st, k));
     return `<h3>${L('Your levels')}</h3><div class="levels">${open.map((k) => { const g = C.levelOf(st.glow[k]), best = st.top[k]; return `<div class="glow"><p><b>${title(k)}</b><span>${L('Level {0}: {1}', g.level, name(g.level))}${best ? `<br>${L('Personal best: {0}', Family.PLACE[k][1](best))}` : ''}</span></p>${row(g.lit, 0)}<p class="small">${toNext(g)}</p></div>`; }).join('')}</div><p class="small">${L('Each visit lights one to three lanterns: one for taking part, and more when you remember more. Five lanterns make a level. A level is never lost.')}</p>`;
   }
   return { add, cheer, small, list, row, rise, NAMES };

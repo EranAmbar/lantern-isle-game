@@ -2,8 +2,8 @@
 const Lang = (() => {
   const KEY = 'lantern-isle-lang', root = document.documentElement;
   const SAYS = {
-    en: { order: ['order', 'orders'], lantern: ['lantern', 'lanterns'], bell: ['bell', 'bells'], building: ['building', 'buildings'], note: ['new note', 'new notes'], point: ['point', 'points'], coin: ['coin', 'coins'], day: ['day', 'days'] },
-    he: { order: ['הזמנה אחת', 'שתי הזמנות', 'הזמנות'], lantern: ['פנס אחד', 'שני פנסים', 'פנסים'], bell: ['פעמון אחד', 'שני פעמונים', 'פעמונים'], building: ['בניין אחד', 'שני בניינים', 'בניינים'], note: ['פתק חדש אחד', 'שני פתקים חדשים', 'פתקים חדשים'], point: ['נקודה אחת', 'שתי נקודות', 'נקודות'], coin: ['מטבע אחד', 'שני מטבעות', 'מטבעות'], day: ['יום אחד', 'יומיים', 'ימים'] },
+    en: { order: ['order', 'orders'], lantern: ['lantern', 'lanterns'], bell: ['bell', 'bells'], building: ['building', 'buildings'], note: ['new note', 'new notes'], point: ['point', 'points'], coin: ['coin', 'coins'], day: ['day', 'days'], question: ['question', 'questions'] },
+    he: { order: ['הזמנה אחת', 'שתי הזמנות', 'הזמנות'], lantern: ['פנס אחד', 'שני פנסים', 'פנסים'], bell: ['פעמון אחד', 'שני פעמונים', 'פעמונים'], building: ['בניין אחד', 'שני בניינים', 'בניינים'], note: ['פתק חדש אחד', 'שני פתקים חדשים', 'פתקים חדשים'], point: ['נקודה אחת', 'שתי נקודות', 'נקודות'], coin: ['מטבע אחד', 'שני מטבעות', 'מטבעות'], day: ['יום אחד', 'יומיים', 'ימים'], question: ['שאלה אחת', 'שתי שאלות', 'שאלות'] },
   };
   const WOMEN = new Set(Content.VILLAGERS.filter((v) => v.v === 'f').map((v) => ContentHe.NAMES[v.id]));
   const X = {
@@ -28,12 +28,14 @@ const Lang = (() => {
     order: (o) => (X.he ? `${ContentHe.GOODS[o.good]}, ${ContentHe.TO[o.place]}` : `${o.good[0].toUpperCase() + o.good.slice(1)}, to the ${o.place}`),
     get tales() { return X.he ? ContentHe.TALES : Content.TALES; },
     get facts() { return X.he ? ContentHe.FACTS : Content.FACTS; },
+    get clues() { return X.he ? ContentHe.CLUES : Content.CLUES; },
     get living() { return X.he ? ContentHe.LIVING : Content.LIVING; },
     get notLiving() { return X.he ? ContentHe.NOT_LIVING : Content.NOT_LIVING; },
     get checkNames() { return X.he ? ContentHe.CHECK_NAMES : Content.CHECK_NAMES; },
     get voice() { return X.he ? VOICE_HE : VOICE; },
     sound: (n) => 'audio/' + (X.he ? 'he/' : '') + n + '.mp3',
     date(key, short) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: short ? 'short' : 'long', day: 'numeric' }); },
+    month(key) { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: 'short' }); },
     number: (n) => Math.round(n).toLocaleString('en-US'),
   };
   return X;

@@ -54,6 +54,12 @@ const Demo = (() => {
       { say: L('In the evening, the innkeeper asks four questions about it.'), html: `<h3>${L('What color was the kite?')}</h3>` + picks([['b', L('Blue')], ['r', L('Red')], ['g', L('Green')]]) + no(),
         async go(d) { await d.wait(700); await d.press('r', 'got'); Sound.good(); } },
     ],
+    lookout: () => [
+      { say: L('An animal appears in the middle, and a lantern lights up at the edge. Both are gone in a moment.'), html: Play.sky(Film.reel('duck'), (i, at) => `<span class="spot ${i === 3 ? 'hit' : ''}" style="${at}">${ICON.lantern}</span>`),
+        async go(d) { const b = d.box.querySelector('.look'); await Film.play(b.querySelector('.reel'), 'yay', 'still'); await d.wait(900); b.classList.add('on'); await d.wait(700); b.classList.remove('on'); b.classList.add('cloud'); await d.wait(600); b.classList.remove('cloud'); } },
+      { say: L('Then choose who it was, and tap where the lantern was. You can take as long as you want.'), html: `<div class="picks">${['owl', 'duck', 'cat'].map((n) => pick(n, Film.reel(n))).join('')}</div>` + Play.sky('', (i, at) => `<button class="spot" data-d="${i}" style="${at}"></button>`),
+        async go(d) { ['owl', 'duck', 'cat'].forEach((n) => d.play(n, 'yay', 'still')); await d.wait(600); await d.press('duck', 'got'); await d.wait(400); await d.press(3, 'got'); Sound.good(); } },
+    ],
     light: () => [
       { say: L('You hear some numbers. When they stop, type them in the same order.'), html: `<p class="typed" dir="ltr">&nbsp;</p><div class="keys" dir="ltr">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => pick(n, n)).join('')}</div>`,
         async go(d) { await d.wait(500); await d.hear(() => Sound.digits([3, 8, 5])); await d.wait(500); let t = ''; for (const n of [3, 8, 5]) { await d.press(n, 'got', () => { t += n + ' '; d.box.querySelector('.typed').textContent = t; }); await d.wait(150); d.off(n, 'got'); } } },
@@ -94,7 +100,7 @@ const Demo = (() => {
   // The list of all demos, from Settings.
   async function list() {
     for (;;) {
-      const open = Game.SPOTS.filter(([k]) => k !== 'bell' || st.built.includes('bell'));
+      const open = Game.SPOTS.filter(([k]) => Game.C.opened(st, k));
       const v = await ask(top(L('How to play')) + `<p>${L('Choose a place to see a short demo.')}</p><div class="stackup">${open.map(([k, n, sub]) => btn(k, `${L(n)}<span>${L(sub)}</span>`)).join('')}</div>`);
       await show(v);
     }

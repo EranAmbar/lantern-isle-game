@@ -39,15 +39,16 @@ const Family = (() => {
   async function create(first) {
     let name = '', note = ''; Game.refill({ lang: Lang.code });
     for (;;) {
-      draw(top(L('New player'), false) + `<label for="f-name">${L('Your name')}<input type="text" id="f-name" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false"></label>${note ? `<p class="no" role="status">${note}</p>` : ''}${ticks()}<div class="row">${btn('ok', L('Continue'), 'go')}${first ? '' : btn('back', L('Back'))}</div>`);
+      draw(top(L('New player'), false) + `<label for="f-name">${L('Your name')}<input type="text" id="f-name" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false"></label>${note ? `<p class="no" role="status">${note}</p>` : ''}<h3>${L('Colors')}</h3>${Game.looks()}${ticks()}<div class="row">${btn('ok', L('Continue'), 'go')}${first ? '' : btn('back', L('Back'))}</div>`);
       const box = $('f-name'); box.value = name; box.focus(); box.onkeydown = (e) => { if (e.key === 'Enter') panel.querySelector('[data-v="ok"]').click(); };
-      if ((await tap()).v === 'back') return false;
-      name = box.value.trim().replace(/\s+/g, ' '); readTicks(); if (!name) { note = L(WRONG.bad_name); continue; }
+      const { v } = await tap(); if (v === 'back') return false;
+      name = box.value.trim().replace(/\s+/g, ' '); readTicks(); if (v.startsWith('look-')) { st.look = v.slice(5); Game.look(st.look); note = ''; continue; }
+      if (!name) { note = L(WRONG.bad_name); continue; }
       let code = null;
       while (Store.kind === 'home' && code === null && (await ask(top(L('Do you want a PIN?'), false) + `<p>${L('With a PIN, nobody else at home can open your game by mistake. You type it each time you start.')}</p><div class="stackup">${btn('no', L('No PIN'), 'go')}${btn('yes', L('Choose a PIN'))}</div>`)) === 'yes') code = await newPin();
       const old = Store.old; let mine = false;
       if (old) mine = (await ask(top(L('Is this your island?'), false) + `<p>${L('There is already a game on this device: day {0}, with {1} built.', old.day, Lang.count(old.built.length, 'building'))}</p><div class="stackup">${btn('yes', L('Yes, keep it for me'), 'go')}${btn('no', L('No, start a new one'))}</div>`)) === 'yes';
-      const share = { share: st.share, shareCheck: st.shareCheck, lang: Lang.code };
+      const share = { share: st.share, shareCheck: st.shareCheck, lang: Lang.code, look: st.look };
       Game.refill(Object.assign(mine ? old : {}, share)); if (mine && !st.born) st.born = 0;
       try { await Store.create(name, st, code); if (mine) Store.oldTaken(); return true; } catch (e) { note = trouble(e); }
     }
@@ -92,7 +93,7 @@ const Family = (() => {
     return { record: r.record, lines: [[r.record ? L('Points, with a personal record') : L('Points'), '+' + r.points]], note: goal ? L('The family has reached this week’s goal together!') : standing() };
   }
 
-  const PLACE = { green: ['Faces and names', (v) => v + '%'], market: ['Spoken orders', (v) => Lang.count(v, 'order')], dock: ['Lantern paths', (v) => Lang.count(v, 'lantern')], bell: ['Bell tunes', (v) => Lang.count(v, 'bell')], inn: ['Stories and talks', (v) => v + '%'] };
+  const PLACE = { green: ['Faces and names', (v) => v + '%'], market: ['Spoken orders', (v) => Lang.count(v, 'order')], dock: ['Lantern paths', (v) => Lang.count(v, 'lantern')], bell: ['Bell tunes', (v) => Lang.count(v, 'bell')], inn: ['Stories and talks', (v) => v + '%'], lookout: ['Quick looks', (v) => (v ? L('{0} sec', C.LOOKS[v - 1] / 1000) : '–')] };
   async function board() {
     draw(top(L('Family board')) + `<p>${L('Adding up the points')}</p>`, 'wide'); await Game.live(refresh());
     for (;;) {

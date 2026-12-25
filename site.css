@@ -65,7 +65,7 @@ a { color: inherit; text-underline-offset: 4px; }
 .side.flip { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
 .side .words { display: grid; gap: 24px; }
 /* These two pictures end where a row of the screen ends. */
-.side .phone { aspect-ratio: 390 / 564; } .side.flip .phone { aspect-ratio: 390 / 636; } [lang=en] .side:not(.flip) .phone { aspect-ratio: 390 / 586; }
+.side .phone { aspect-ratio: 390 / 564; } .side.flip .phone { aspect-ratio: 390 / 636; } [lang=en] .side:not(.flip) .phone { aspect-ratio: 390 / 641; } .side.walk .phone { aspect-ratio: 390 / 720; }
 
 .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: clamp(28px, 6vw, 96px); }
 .ask dl { margin: 0; display: grid; gap: 36px; }

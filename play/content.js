@@ -1,24 +1,25 @@
 // Villagers, stories and conversations. In every question the first answer is the right one; the game shuffles them.
 // If you change any spoken words here, run tools/make-audio-en.py again so the recordings match.
 (function (root) {
-  // Looks: skin, hair colour, hair style, and extras. Styles are drawn in faces.js.
+  // Looks: skin, hair colour, hair style, and extras, close to the portraits in people/. The island figures wear them,
+  // and faces.js draws them if a portrait does not load.
   const VILLAGERS = [
-    { id: 'Orla', v: 'f', skin: 0, hc: '#8e3b22', hair: 'curly', cloth: '#2b4c58', extra: ['freckles'] },
-    { id: 'Bram', v: 'm', skin: 1, hc: '#3d2a20', hair: 'bald', cloth: '#5a3a2c', extra: ['beard'] },
-    { id: 'Tilda', v: 'f', skin: 4, hc: '#17161a', hair: 'bun', cloth: '#7a5a20', extra: ['glasses'] },
-    { id: 'Otis', v: 'm', skin: 5, hc: '#d9d6d0', hair: 'crop', cloth: '#3b3a55', extra: ['moustache'] },
-    { id: 'Maeve', v: 'f', skin: 0, hc: '#e8e4dc', hair: 'long', cloth: '#5c3040', extra: [] },
-    { id: 'Hugo', v: 'm', skin: 2, hc: '#17161a', hair: 'swept', cloth: '#2f4a3a', extra: ['roundglasses'] },
-    { id: 'Pearl', v: 'f', skin: 5, hc: '#17161a', hair: 'bob', cloth: '#7a4326', extra: ['earrings'] },
-    { id: 'Silas', v: 'm', skin: 1, hc: '#8b8f95', hair: 'short', cloth: '#2b4c58', extra: ['cap', 'beard'] },
-    { id: 'Ivy', v: 'f', skin: 3, hc: '#5c4030', hair: 'braid', cloth: '#3f4650', extra: [] },
-    { id: 'Rufus', v: 'm', skin: 0, hc: '#a8662f', hair: 'curly', cloth: '#3f4650', extra: ['beard'] },
-    { id: 'Nell', v: 'f', skin: 1, hc: '#6b6f78', hair: 'pixie', cloth: '#2f4a3a', extra: ['scarf'] },
-    { id: 'Arlo', v: 'm', skin: 4, hc: '#17161a', hair: 'crop', cloth: '#5c3040', extra: ['eyebrows'] },
-    { id: 'Greta', v: 'f', skin: 0, hc: '#c39a55', hair: 'bun', cloth: '#6b5a35', extra: ['roundglasses'] },
-    { id: 'Emil', v: 'm', skin: 2, hc: '#5c4030', hair: 'short', cloth: '#3b3a55', extra: ['hat'] },
-    { id: 'Dora', v: 'f', skin: 3, hc: '#d9d6d0', hair: 'curly', cloth: '#5c3040', extra: ['earrings', 'glasses'] },
-    { id: 'Magnus', v: 'm', skin: 1, hc: '#e8e4dc', hair: 'bald', cloth: '#2f4a3a', extra: ['longbeard', 'eyebrows'] },
+    { id: 'Orla', v: 'f', skin: 0, hc: '#7a4526', hair: 'long', cloth: '#2b4c58', extra: [] },
+    { id: 'Bram', v: 'm', skin: 2, hc: '#3d2a20', hair: 'crop', cloth: '#5a3a2c', extra: ['beard'] },
+    { id: 'Tilda', v: 'f', skin: 3, hc: '#17161a', hair: 'bun', cloth: '#2a3440', extra: ['earrings'] },
+    { id: 'Otis', v: 'm', skin: 4, hc: '#b9b4ad', hair: 'crop', cloth: '#6b4a42', extra: [] },
+    { id: 'Maeve', v: 'f', skin: 0, hc: '#b3a58f', hair: 'bob', cloth: '#5c3040', extra: [] },
+    { id: 'Hugo', v: 'm', skin: 1, hc: '#17161a', hair: 'curly', cloth: '#24365e', extra: ['beard'] },
+    { id: 'Pearl', v: 'f', skin: 4, hc: '#2a2523', hair: 'curly', cloth: '#b98d6c', extra: ['earrings'] },
+    { id: 'Silas', v: 'm', skin: 0, hc: '#a89c8c', hair: 'short', cloth: '#2b4c58', extra: [] },
+    { id: 'Ivy', v: 'f', skin: 1, hc: '#17161a', hair: 'long', cloth: '#3f4650', extra: [] },
+    { id: 'Rufus', v: 'm', skin: 1, hc: '#6e5138', hair: 'short', cloth: '#3f4650', extra: [] },
+    { id: 'Nell', v: 'f', skin: 2, hc: '#8f8377', hair: 'pixie', cloth: '#2f4a3a', extra: [] },
+    { id: 'Arlo', v: 'm', skin: 4, hc: '#17161a', hair: 'crop', cloth: '#c9b9a6', extra: ['beard'] },
+    { id: 'Greta', v: 'f', skin: 0, hc: '#b08a5a', hair: 'long', cloth: '#6b5a35', extra: [] },
+    { id: 'Emil', v: 'm', skin: 1, hc: '#2b2422', hair: 'swept', cloth: '#7b7284', extra: [] },
+    { id: 'Dora', v: 'f', skin: 3, hc: '#4a382c', hair: 'curly', cloth: '#5c3040', extra: ['earrings'] },
+    { id: 'Magnus', v: 'm', skin: 1, hc: '#3a302a', hair: 'short', cloth: '#3b3a55', extra: ['moustache'] },
   ];
   // Used only in the check-up, so practice never teaches them.
   const CHECK_NAMES = ['Robin', 'Ellis', 'Quinn', 'Morgan', 'Avery', 'Rowan', 'Sasha', 'Jamie', 'Casey', 'Reese', 'Marlow', 'Frankie',
@@ -74,11 +75,23 @@
     c7: [['The library roof leaks', 'roof'], ['It is above the poetry books', 'poetry|poem'], ['Magnus will fix it on Wednesday', 'wednesday'], ['Only if it is dry', 'dry'], ['He needs twenty tiles', 'twenty|20'], ['Someone must hold the ladder', 'ladder'], ['Silas will hold it', 'silas'], ['Pearl will make pea soup', 'soup|pea']],
   };
 
+  // A reminder for each villager and each tale, used as a first hint. It never holds the name or the answer to a question.
+  const CLUES = {
+    Orla: 'She opened a sack of wheat, and it was not wheat.', Bram: 'He takes his cart to the market.', Tilda: 'She teaches the children.', Otis: 'He loves to bake cakes.',
+    Maeve: 'She helps people find what they have lost.', Hugo: 'He painted his front door a color he did not plan.', Pearl: 'She looks after the library.', Silas: 'He keeps watch at night.',
+    Ivy: 'She invites everyone to her picnics.', Rufus: 'He fell off a ladder, and still wanted to dance.', Nell: 'She plans surprises for her friends.', Arlo: 'He goes fishing, and loses his keys.',
+    Greta: 'She climbed up to look inside the town clock.', Emil: 'He is the first to know about new neighbors.', Dora: 'She knows what to do when something hurts.', Magnus: 'He set out on a long trip by boat.',
+    s1: 'Orla thought it was wheat, and laughed until her hat fell off.', c1: 'Tilda asked Bram to bring her something.', s2: 'Magnus set out on a trip alone, and lost his way.', c2: 'Nell and Otis planned a party for Dora.',
+    s3: 'The town clock stopped on the morning of the harvest fair, and Greta went up to look.', c3: 'Arlo had lost something, and Maeve helped him think.', s4: 'Hugo painted his front door, and worried about it all night.', c4: 'Rufus fell off a ladder, and Dora told him what to do.',
+    s5: 'Pearl got a very old letter that asked her to play at a wedding.', c5: 'Greta and Emil talked about a family that had just moved in.', s6: 'Ivy had a picnic on the hill, and then it started to rain.', c6: 'Hugo asked Orla about a trip he wanted to make.',
+    s7: 'On a very cold night, Silas saw something in the clouds.', c7: 'Pearl asked Magnus to repair something at the library.',
+  };
+
   // Quick yes-or-no words that keep the mind busy while a list is being held.
   const LIVING = ['Oak tree', 'Rabbit', 'Tulip', 'Salmon', 'Beetle', 'Horse', 'Fern', 'Sparrow', 'Mushroom', 'Goat', 'Clover', 'Whale', 'Bee', 'Rose', 'Otter', 'Moss'];
   const NOT_LIVING = ['Spoon', 'Ladder', 'Window', 'Hammer', 'Teapot', 'Bicycle', 'Button', 'Bridge', 'Pillow', 'Anchor', 'Mirror', 'Candle', 'Coin', 'Carpet', 'Bucket', 'Violin'];
 
-  const Content = { VILLAGERS, CHECK_NAMES, TALES, FACTS, LIVING, NOT_LIVING };
+  const Content = { VILLAGERS, CHECK_NAMES, TALES, FACTS, CLUES, LIVING, NOT_LIVING };
   root.Content = Content;
   if (typeof module !== 'undefined' && module.exports) module.exports = Content;
 })(typeof window !== 'undefined' ? window : globalThis);

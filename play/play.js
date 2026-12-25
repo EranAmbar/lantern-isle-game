@@ -18,15 +18,13 @@ const Play = (() => {
     const first = !st.met.length, cap = st.built.includes('guest') ? 16 : 8;
     const mode = await readOrHear(L('Faces and names'), first ? L('Four villagers have come to say hello. Learn who is who, then find their pairs in the cards.') : L('Match each face with its name in the memory cards.'), ['nameRead', 'nameHeard'], L('Names are written on the cards.'), L('Names are spoken when you turn a card.'));
     const heard = mode === 'heard';
-    const news = Content.VILLAGERS.filter((v) => !st.met.includes(v.id)).slice(0, first ? 4 : Math.min(cap - st.met.length, st.lv.names > 4 ? 2 : 1)).map((v) => v.id);
-    for (const id of news) {
-      draw(top(L('Someone new')) + face(id) + (heard ? `<div class="ear">${ICON.ear}<span>${st.captions ? nm(id) : L('Listen for the name')}</span></div>` : `<p class="name">${nm(id)}</p>`) + `<p>${L('Say the name aloud once, and look for something about the face that helps it stick.')}</p><div class="row">${heard ? btn('again', L('Hear it again'), '', 'disabled') : ''}${btn('next', L('I will remember'), 'go', heard ? 'disabled' : '')}</div>`);
+    const { news, again, ids } = C.greet(st, Content.VILLAGERS.map((v) => v.id), cap), fresh = news.concat(again);
+    for (const id of fresh) {
+      draw(top(L(news.includes(id) ? 'Someone new' : 'A familiar name')) + face(id) + (heard ? `<div class="ear">${ICON.ear}<span>${st.captions ? nm(id) : L('Listen for the name')}</span></div>` : `<p class="name">${nm(id)}</p>`) + (news.includes(id) ? '' : `<p>${L('You already know this name. The picture is new.')}</p>`) + `<p>${L('Say the name aloud once, and look for something about the face that helps it stick.')}</p><div class="row">${heard ? btn('again', L('Hear it again'), '', 'disabled') : ''}${btn('next', L('I will remember'), 'go', heard ? 'disabled' : '')}</div>`);
       if (heard) { await Sound.say('i_' + id); panel.querySelectorAll('[data-v]').forEach((b) => { b.disabled = false; }); }
       while ((await tap()).v === 'again') { await Sound.say('n_' + id); }
     }
-    news.forEach((id) => { st.met.push(id); st.seen[id] = 0; }); save(); World.people(st.met.map((id) => VILLAGER[id]));
-    const old = spread(st.met.filter((id) => !news.includes(id))).sort((a, b) => (st.seen[a] || 0) - (st.seen[b] || 0));
-    const ids = news.concat(old).slice(0, Math.min(8, Math.max(st.lv.names, news.length)));
+    news.forEach((id) => { st.met.push(id); st.seen[id] = 0; }); st.faces.push(...fresh); save(); World.people(st.met.map((id) => VILLAGER[id]));
     ids.forEach((id) => { st.seen[id] = st.day; });
 
     const g = C.cardGame(ids), back = ICON.lantern; await Game.live(Film.ready(ids));
@@ -51,7 +49,7 @@ const Play = (() => {
     removeEventListener('resize', fit); await sleep(700);
 
     // Saying a name from memory is harder than picking it from a list, so it pays more and is scored on its own.
-    const quiz = news.concat(spread(ids.filter((id) => !news.includes(id)))).slice(0, 4), all = Content.VILLAGERS.map((x) => x.id);
+    const quiz = fresh.concat(spread(ids.filter((id) => !fresh.includes(id)))).slice(0, 4), all = Content.VILLAGERS.map((x) => x.id);
     let hits = 0, picked = 0, pickHits = 0, spoken = 0, spokenHits = 0;
     for (const id of spread(quiz)) {
       Game.expect = id; const head = top(L('Who is waving goodbye?')) + face(id); let v = null, aloud = false;
@@ -65,6 +63,7 @@ const Play = (() => {
     }
     if (picked && !(heard && st.captions)) rec(heard ? 'nameHeard' : 'nameRead', pickHits, picked);
     if (spoken) rec('nameSaid', spokenHits, spoken);
+    Walk.met(ids);
     st.lv.names = C.level(st.lv.names, g.slips <= 1 && hits === quiz.length ? 1 : g.slips > ids.length ? 0 : 0.7, 3, 8);
     await finish('green', ids.length * 2 + hits * 2 + spokenHits, [[L('Pairs found'), ids.length], [L('Cards you had seen but missed'), g.slips], [L('Names remembered at the end'), L('{0} of {1}', hits, quiz.length)]], '', [hits / quiz.length * 0.7 + Math.max(0, 1 - g.slips / ids.length) * 0.3, Math.round((hits / quiz.length) * 100)]);
   }
@@ -112,7 +111,7 @@ const Play = (() => {
       if (ok) { Sound.good(); World.send(o.place); } else if (!open) Sound.bad();
       await ask(top(L(ok ? 'Delivered' : got > 0 ? 'Half right' : open ? 'That is fine' : 'Not quite')) + face(o.who) + `<p class="${ok ? 'yes' : open ? 'tell' : 'no'}">${L('{0} asked for: {1}.', nm(o.who), Lang.order(o))}</p>` + btn('ok', L(q + 1 < n ? 'Next delivery' : 'Finish'), 'go'));
     }
-    rec('orders', right, n);
+    rec('orders', right, n); Walk.met([...new Set(list.map((o) => o.who))]);
     const sc = right / n; if (n >= st.lv.orders || sc < 0.5) st.lv.orders = C.level(st.lv.orders, sc, 2, 7);
     await finish('market', Math.max(0, sum), [[L('Orders exactly right'), L('{0} of {1}', right, n)], [L('Notes used'), noted.size]], '', [marks / L0, right]);
   }
@@ -171,6 +170,35 @@ const Play = (() => {
     await finish('bell', sum + 2, [[L('Tunes played back'), L('{0} of {1}', good, 3)], [L('Longest tune'), best ? Lang.count(best, 'bell') : L('None this time')]], '', [part / 3, best]);
   }
 
+  // ---------- Lookout: quick looks ----------
+  // An animal in the middle and a lantern at the edge, both seen for a moment and then covered by cloud. The answers have no time limit.
+  // The idea is that of the "speed" training in the ACTIVE study (see README). This is not the same program.
+  const sky = (mid, one) => `<div class="look" dir="ltr">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return one(i, `left:${(50 + 40 * Math.sin(a)).toFixed(1)}%;top:${(50 - 40 * Math.cos(a)).toFixed(1)}%`); }).join('')}<span class="mid">${mid}</span></div>`;
+  // Adds a class for this many thousandths of a second, counted in whole pictures of the screen.
+  const flash = (el, ms) => Game.live(new Promise((ok) => { requestAnimationFrame((t0) => { el.classList.add('on'); const next = (t) => { if (t - t0 >= ms / Game.speed - 4) { el.classList.remove('on'); ok(); } else requestAnimationFrame(next); }; requestAnimationFrame(next); }); }));
+  async function lookout() {
+    await begin(top(L('Quick looks')) + `<p>${L('An animal appears in the middle and a lantern at the edge, only for a moment. Then you say who it was and where the lantern was.')}</p><p>${L('When you get two in a row, the next look is shorter. There is no hurry with the answers.')}</p><p class="small">${L('If quick flashes bother your eyes, skip this place.')}</p>` + btn('ok', L('I am ready'), 'go'));
+    const N = 10, g = C.quick(Math.max(1, st.lv.looks - 1)); let right = 0, msg = L('Keep your eyes on the middle.'), good = '';
+    for (let r = 0; r < N; r++) {
+      const three = spread(Animals.names).slice(0, 3), who = three[0], at = Math.floor(Math.random() * 8), title = top(L('Look {0} of {1}', r + 1, N));
+      const board = (cls) => sky(Film.reel(who), (i, p) => `<span class="spot ${i === at ? 'hit' : ''}" style="${p}">${ICON.lantern}</span>`).replace('class="look"', `class="look ${cls || ''}"`);
+      Game.expect = null; draw(title + `<p class="${good}" role="status">${msg}</p>${board()}<div class="row">${btn('show', L('Show me'), 'go', 'disabled')}</div>`);
+      const el = panel.querySelector('.look'); await Game.live(Film.play(el.querySelector('.reel'), 'yay', 'still')); const b = panel.querySelector('[data-v=show]'); b.disabled = false; await tap(); b.disabled = true;
+      await sleep(700); await flash(el, C.LOOKS[g.step - 1]); el.classList.add('cloud'); await sleep(600);
+      Game.expect = who; const opts = spread(three), no = unsure(L('I did not see it'));
+      draw(title + `<h3>${L('Who was in the middle?')}</h3><div class="picks pets">${opts.map((n) => btn(n, Film.reel(n), '', `aria-label="${L(ANIMAL[n])}"`)).join('')}</div>${no}`); panel.querySelectorAll('.reel').forEach((x) => Film.play(x, 'yay', 'still'));
+      const a = (await tap()).v; Game.expect = 'p' + at;
+      const p = await ask(title + `<h3>${L('Where was the lantern?')}</h3>${sky('', (i, s) => btn('p' + i, '', 'spot', `style="${s}" aria-label="${L('Place {0}', i + 1)}"`))}${no}`);
+      const ok = a === who && p === 'p' + at; right += ok; g.add(ok); if (ok) Sound.good();
+      good = 'yes'; msg = L('Both right. Here comes the next one.');
+      // After a miss the picture is shown again, for as long as the player wants.
+      if (!ok) { draw(title + `<p class="tell">${a === who ? L('The animal was right. The lantern was here.') : L('This is what it was.')}</p>${board('on')}<div class="row">${btn('ok', L('Next'), 'go')}</div>`); Film.play(panel.querySelector('.reel'), 'yay', 'still'); msg = L('Keep your eyes on the middle.'); good = ''; await tap(); }
+    }
+    st.lv.looks = g.step; rec('looks', right, N);
+    await finish('lookout', 3 + Math.round(right * 0.8), [[L('Looks you caught'), L('{0} of {1}', right, N)], [L('Shortest look you caught'), g.best ? Family.PLACE.lookout[1](g.best) : L('None this time')]], '', [right / N, g.best]);
+  }
+  const ANIMAL = { owl: 'Owl', frog: 'Frog', cat: 'Cat', rabbit: 'Rabbit', penguin: 'Penguin', monkey: 'Monkey', elephant: 'Elephant', duck: 'Duck', lion: 'Lion' };
+
   // ---------- Inn: stories and conversations, read or heard now and asked about in the evening ----------
   const talk = (t) => `<div class="talk">${t.say.map(([w, x]) => `<p><span class="mini">${Film.photo(w)}</span><span><b>${nm(w)}</b>${x}</span></p>`).join('')}</div>`;
   const text = (t) => (t.kind === 'story' ? `<p class="story">${t.say[0][1]}</p>` : talk(t));
@@ -213,6 +241,7 @@ const Play = (() => {
         const open = a === C.UNSURE, ok = !open && opts[+a] === right; hits += ok; if (ok) Sound.good(); else if (!open) Sound.bad();
         await ask(`<div class="top"><h2>${L(ok ? 'That is right' : open ? 'That is fine' : 'Not quite')}</h2></div><p>${q}</p><p class="${ok ? 'yes' : open ? 'tell' : 'no'}">${right}</p>` + btn('ok', L('Next'), 'go'));
       }
+      Walk.told(t.id);
       if (p.mode !== 'both') rec(p.mode === 'heard' ? 'taleHeard' : 'taleRead', hits, t.q.length);
       if (told) {
         for (let v; v !== 'ok';) {
@@ -234,10 +263,10 @@ const Play = (() => {
   function dawn() {
     st.day++; st.earned = st.shone = 0; st.turns = Game.maxTurns(); st.notes = Math.min(6, st.notes + 1 + (st.built.includes('library') ? 1 : 0));
     if (st.built.includes('orchard')) st.coins += 8;
-    const open = Game.SPOTS.map((s) => s[0]).filter((k) => k !== 'light' && (k !== 'bell' || st.built.includes('bell')));
+    const open = Game.SPOTS.map((s) => s[0]).filter((k) => k !== 'light' && C.opened(st, k));
     // The places you have left longest pay double, so every kind of memory gets its turn.
     st.double = spread(open).sort((a, b) => (st.last[a] || 0) - (st.last[b] || 0)).slice(0, st.built.includes('square') ? 2 : 1);
     save();
   }
-  return { green, market, dock, bell, inn, evening, bells: (more) => bellRow((i, t) => `<button ${more(i)}>${t}</button>`) };
+  return { green, market, dock, bell, lookout, inn, evening, sky, bells: (more) => bellRow((i, t) => `<button ${more(i)}>${t}</button>`) };
 })();

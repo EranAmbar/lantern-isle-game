@@ -133,6 +133,17 @@
     return out;
   }
 
+  // Who takes part in a round of faces and names. `news` are met for the first time.
+  // `again` are known by name, but the player has not seen their present portrait yet: at most four a visit, and then nobody new.
+  function greet(st, all, cap, r) {
+    const first = !st.met.length, again = st.met.filter((id) => !st.faces.includes(id)).slice(0, 4);
+    const news = again.length ? [] : all.filter((id) => !st.met.includes(id)).slice(0, first ? 4 : Math.max(0, Math.min(cap - st.met.length, st.lv.names > 4 ? 2 : 1)));
+    // Names that are least known come first. Well-known ones rest, so that a longer gap can pass before the walk asks for them.
+    const step = (id) => ((st.keep || {})['p:' + id] || [0])[0];
+    const old = shuffle(st.met.filter((id) => st.faces.includes(id)), r).sort((a, b) => step(a) - step(b) || (st.seen[a] || 0) - (st.seen[b] || 0));
+    return { news, again, ids: news.concat(again, old).slice(0, Math.min(8, Math.max(st.lv.names, news.length, again.length))) };
+  }
+
   // Face-and-name memory cards. A slip is a miss when the partner had already been turned over.
   function cardGame(ids, r) {
     const cards = shuffle(ids.flatMap((id) => [{ id, kind: 'face' }, { id, kind: 'name' }]), r)
@@ -215,6 +226,66 @@
   // ---------- Check-ups are kept apart by language: Hebrew number words are longer, so the same memory holds fewer ----------
   const mine = (sessions, lang) => sessions.filter((s) => (s.lang || 'en') === lang);
 
+  // ---------- What stays: names and stories come back after longer and longer gaps ----------
+  // This is spaced retrieval, the practice with the best support in people with and without memory trouble (see README).
+  // st.keep holds [step, the day it was last seen] for each thing: 'p:Orla' is a person, 't:s1:2' a question about a story.
+  // st.kept holds each answer: [day, days since it was last seen, 1 right | 0.5 with a hint | 0 not, thing, 1 if a helper asked].
+  const GAPS = [1, 3, 7, 14, 30, 60];
+  const daysFrom = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  // Used for something new, and each time it is seen again in play: its gap then starts from today.
+  function plant(st, key, today) { const k = st.keep[key]; if (k) k[1] = today; else st.keep[key] = [0, today]; }
+  // What to ask today: people and stories in turn, the most overdue first, and one question per story.
+  function due(st, today, max) {
+    const late = Object.entries(st.keep).map(([key, [step, day]]) => ({ key, late: daysFrom(day, today) / GAPS[step] })).filter((x) => x.late >= 1).sort((a, b) => b.late - a.late || (a.key < b.key ? -1 : 1)).map((x) => x.key);
+    const tales = new Set(), people = late.filter((k) => k[0] === 'p'), rest = late.filter((k) => { if (k[0] === 'p') return false; const t = k.split(':')[1]; if (tales.has(t)) return false; tales.add(t); return true; }), out = [];
+    while (out.length < max && (people.length || rest.length)) { if (people.length) out.push(people.shift()); if (rest.length && out.length < max) out.push(rest.shift()); }
+    return out;
+  }
+  function recall(st, key, how, today, helped) {
+    const k = st.keep[key], gap = daysFrom(k[1], today); st.kept.push(helped ? [today, gap, how, key, 1] : [today, gap, how, key]); st.kept = st.kept.slice(-2000);
+    // Something remembered after a long break moves on to a gap longer than that break.
+    if (how === 1) k[0] = Math.min(GAPS.length - 1, Math.max(k[0], GAPS.filter((g) => g <= gap).length - 1) + 1); else if (!how) k[0] = Math.max(0, k[0] - 1);
+    k[1] = today; return gap;
+  }
+  // How much was still there after a day or two, after some days, and after a week or more.
+  const SPANS = [[1, 2], [3, 6], [7, Infinity]];
+  const stays = (kept, since, helped) => SPANS.map(([a, b]) => { const l = kept.filter((e) => e[0] >= since && !!e[4] === !!helped && e[1] >= a && e[1] <= b), n = (h) => l.filter((e) => e[2] === h).length; return { right: n(1), hint: n(0.5), total: l.length }; });
+  // Percent right after a week or more, for each month with at least four such answers.
+  function months(kept) {
+    const by = {}; kept.filter((e) => e[1] >= 7 && !e[4]).forEach((e) => { const m = e[0].slice(0, 7), p = (by[m] = by[m] || [0, 0]); p[0] += e[2] === 1; p[1]++; });
+    return Object.keys(by).sort().filter((m) => by[m][1] >= 4).map((m) => [m, Math.round((by[m][0] / by[m][1]) * 100)]);
+  }
+
+  // Whether a hint gives the answer away: it holds a word of the answer that the question and the reminder do not hold.
+  const SMALL = ['the', 'his', 'her', 'and', 'for', 'past', 'with', 'from', 'של', 'את', 'עם', 'אל'];
+  function gives(hint, right, known) {
+    const words = (t) => t.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean), said = words(hint), had = words(known);
+    return words(right).some((w) => !SMALL.includes(w) && (w.length > 1 || /\d/.test(w)) && !had.includes(w) && said.some((x) => x === w || x.slice(1) === w));
+  }
+
+  // ---------- A rough place among people of the same age, from published results ----------
+  // Only the two spans can be compared: other studies measured them the same way. For the rest there are no such results.
+  // heard: Woods 2011 (763 adults, average 6.52) and Woods 2016 (189 adults, 6.87, falling 0.009 a year), weighted by size.
+  // seen: halfway between Woods 2016 (5.27 at age 41, falling 0.023 a year; squares in new places each time, which is harder)
+  // and the earlier studies in its Table 1 (5.93 at 41, falling 0.024 a year; squares in fixed places, as here). `sd` covers the distance between them.
+  const AGES = { u50: 42, a50: 55, a60: 65, a70: 75, a80: 82 };
+  const NORM = { heard: { mean: 6.59, at: 45.4, slope: -0.009, sd: 1.03 }, seen: { mean: 5.6, at: 41.1, slope: -0.0235, sd: 0.94 } };
+  const share = (z) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), p = Math.exp((-z * z) / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
+  // `lo` to `hi` is where about two in three people of that age are. `below` is how many in ten hold fewer.
+  function inAge(kind, value, age) {
+    const n = NORM[kind], mid = n.mean + n.slope * (AGES[age] - n.at), z = (value - mid) / n.sd;
+    return { mid, lo: mid - n.sd, hi: mid + n.sd, side: z < -1 ? -1 : z > 1 ? 1 : 0, below: Math.max(1, Math.min(9, Math.round(share(z) * 10))) };
+  }
+  // The average of the last two check-ups, because one alone can be off by half an item. The warm-up never counts.
+  function lately(list, k) { const v = list.slice(1).map((s) => s[k]).filter(ok).slice(-2); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+
+  // ---------- Quick looks: how long the picture stays, in thousandths of a second ----------
+  const LOOKS = [1000, 800, 640, 500, 400, 320, 250, 200, 160, 130, 100, 80];
+  function quick(step) {
+    const g = { step, best: 0, run: 0, add(right) { if (right) { g.best = Math.max(g.best, g.step); if (++g.run === 2) { g.run = 0; g.step = Math.min(LOOKS.length, g.step + 1); } } else { g.run = 0; g.step = Math.max(1, g.step - 1); } } };
+    return g;
+  }
+
   // ---------- Points: how well you did at your own level, so everyone in a family has a fair chance ----------
   const TOP = 4, RECORD = 20, EACH = 600;
   const weekOf = (key) => { const [y, m, d] = key.split('-').map(Number); return addDays(key, -new Date(y, m - 1, d).getDay()); };
@@ -252,7 +323,9 @@
     return { from, more, before: levelOf(from), after: levelOf(from + more) };
   }
   // What the rest of the family may see of a player. Check-up results only join if the player said so.
-  const KINDS = ['green', 'market', 'dock', 'bell', 'inn'];
+  const KINDS = ['green', 'market', 'dock', 'bell', 'inn', 'lookout'];
+  // Two places open once they are built.
+  const opened = (st, kind) => !['bell', 'lookout'].includes(kind) || (st.built || []).includes(kind);
   function card(st, today) {
     const weeks = {}, best = {}, check = {}, now = weekOf(today);
     for (let i = 0; i < 8; i++) { const w = addDays(now, -7 * i), p = weekPoints(st.pts || {}, w); if (p.days) weeks[w] = [p.sum, p.days]; }
@@ -284,7 +357,10 @@
     out.pts = Object.assign({}, y.pts); Object.entries(x.pts || {}).forEach(([d, l]) => { if (!out.pts[d] || l.length >= out.pts[d].length) out.pts[d] = l; });
     out.top = Object.assign({}, y.top, x.top); Object.entries(y.top || {}).forEach(([k, v]) => { out.top[k] = Math.max(v, out.top[k]); });
     const g = x.glow || glowFrom(x.log), h = y.glow || glowFrom(y.log); out.glow = Object.assign({}, h, g); Object.keys(h).forEach((k) => { out.glow[k] = Math.max(h[k], out.glow[k]); });
-    out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
+    // Of each thing to remember, the copy that saw it last is right.
+    out.keep = Object.assign({}, y.keep, x.keep); Object.entries(y.keep || {}).forEach(([k, v]) => { if (v[1] > out.keep[k][1]) out.keep[k] = v; });
+    out.kept = join(x.kept || [], y.kept || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+    out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.faces = [...new Set([...(x.faces || []), ...(y.faces || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
     return out;
   }
   // A game saved by any earlier version, made ready for this one. It only adds: nothing a player has done is taken out,
@@ -322,7 +398,7 @@
     if (r !== null && h !== null && h - r >= 0.15) out.push(['aloud']);
     const tale = [rate('taleRead'), rate('taleHeard')].filter((x) => x !== null); if (tale.length && Math.min(...tale) < 0.65) out.push(['picture']);
     if (rate('orders') !== null && rate('orders') < 0.55) out.push(['orders']);
-    const log = st.log || [], kinds = ['green', 'market', 'dock', 'inn'].concat((st.built || []).includes('bell') ? ['bell'] : []), week = addDays(today, -7);
+    const log = st.log || [], kinds = ['green', 'market', 'dock', 'inn', 'bell', 'lookout'].filter((k) => opened(st, k)), week = addDays(today, -7);
     const missing = kinds.filter((k) => !log.some((e) => e[1] === k && e[0] >= week)); if (log.length >= 6 && missing.length) out.push(['variety', missing[0]]);
     const days = new Set(log.filter((e) => e[0] >= week).map((e) => e[0])).size; if (log.length && days < 3) out.push(['often']);
     out.push(['names'], ['rest']);
@@ -341,8 +417,8 @@
   }
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
-    schedule, baseline, verdicts, MEASURES, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
-    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, upgrade, rescue, daily, tips };
+    schedule, baseline, verdicts, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, inAge, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

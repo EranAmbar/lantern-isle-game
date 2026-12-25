@@ -14,7 +14,7 @@
   // Uneven layout, so there are no neat rows to lean on. Values run from -1 to 1 across the view.
   const LAMPS = [[-0.82, 0.5], [-0.3, 0.78], [0.28, 0.56], [0.8, 0.8], [-0.52, -0.02], [0.08, 0.02], [0.66, 0.14], [-0.8, -0.6], [0.3, -0.56]];
 
-  let ren, cam, scene, sky, sun, hemi, clouds, W = 1, H = 1, shift = 0, lift = 0, shiftTo = 0, liftTo = 0, hidden = false, ok = false;
+  let ren, cam, scene, sky, sun, hemi, rim, rooms, stars, pools = [], clouds, W = 1, H = 1, shift = 0, lift = 0, shiftTo = 0, liftTo = 0, hidden = false, ok = false;
   let view = 'hub', host, hostHow = '', walkers = [], props = [], lanes = [], rings = {}, island, yaw = 0, day = 0, dayTo = 0, spin = [], bobs = [], ships = [], bits = [], folk, lampObjs = [], built = {}, sites = {}, beam;
   const at = { p: null, l: null }, to = { p: null, l: null };
   const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -22,14 +22,23 @@
   const CYAN = '#3fe0f5', EMBER = '#ff7a1a';
   // Every surface is metal or stone. The colour names below only set how light or dark the metal is.
   function mat(c, o) {
-    const k = c + JSON.stringify(o || ''); if (mats[k]) return mats[k];
-    const n = new T.Color(c), L = n.r * 0.3 + n.g * 0.59 + n.b * 0.11;
-    const m = new T.MeshStandardMaterial(Object.assign({ metalness: 0.72, roughness: 0.34 + (1 - L) * 0.25 }, o && o.emissive ? { metalness: 0, emissiveIntensity: o.emissiveIntensity } : {}));
-    if (o && o.raw) { m.color = C3(c); } else m.color = C3('#0e1318').lerp(C3('#a9b6be'), Math.pow(L, 1.7));
-    delete m.raw; if (o && o.emissive) { m.emissive = C3(o.emissive); m.color = C3('#120a05'); }
-    if (o && o.cover) { m.bumpMap = m.roughnessMap = cover(o.cover); m.bumpScale = 0.018; m.metalness = 0.45; m.roughness = 0.85; m.color.multiplyScalar(0.62); }
-    return (mats[k] = m);
+    const k = c + JSON.stringify(o || ''); if (mats[k]) return mats[k].m;
+    const m = new T.MeshStandardMaterial(); if (o && o.cover) { m.bumpMap = m.roughnessMap = cover(o.cover); m.bumpScale = 0.018; }
+    mats[k] = { m, c, o }; dress(mats[k]); return m;
   }
+  // The bright look: the same island, painted in the named colours instead of metal. Grey parts get a colour from this list.
+  let bright = false; const skies = [];
+  const PAINT = { '#44505a': '#58b947', '#3a464f': '#2b9a57', '#aab6be': '#ff6256', '#5a6670': '#f0dfba', '#7d8a94': '#ffcf33', '#7b8790': '#f3e4bf', '#4a555e': '#dcb988', '#59646d': '#a86f3c', '#d5dde2': '#ffffff', '#36424f': '#2b62b0', '#4a4038': '#fffaf0', '#3a2c20': '#2f7fd6', '#7a7f84': '#d8ccb4', '#c3ced5': '#7a4a24' };
+  function dress({ m, c, o }) {
+    const n = new T.Color(c), L = n.r * 0.3 + n.g * 0.59 + n.b * 0.11, lit = o && o.emissive;
+    m.metalness = bright || lit ? 0 : 0.72; m.roughness = bright ? 0.8 : 0.34 + (1 - L) * 0.25;
+    m.color = bright ? C3(PAINT[c] || c) : C3('#0e1318').lerp(C3('#a9b6be'), Math.pow(L, 1.7));
+    if (bright && L < 0.93) m.color.offsetHSL(0, 0.14, -0.05);
+    if (lit) { m.emissive = C3(o.emissive); m.emissiveIntensity = o.emissiveIntensity * (bright ? 0.45 : 1); if (!bright) m.color = C3('#120a05'); }
+    if (o && o.cover && !bright) { m.metalness = 0.45; m.roughness = 0.85; m.color.multiplyScalar(0.62); }
+  }
+  // Surfaces with a texture of their own: [material, dark colour, bright colour, dark metalness]
+  const own = [], paintable = (m, a, b) => { own.push([m, a, b, m.metalness]); m.color = C3(bright ? b : a); return m; };
   // Weathered boards for walls, overlapping slates for roofs.
   const covers = {};
   function cover(kind) {
@@ -42,10 +51,10 @@
     }
     const t = new T.CanvasTexture(k); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (kind === 'slates') t.repeat.set(0.45, 0.45); return (covers[kind] = t);
   }
-  let haloTex;
+  let haloTex; const halos = [];
   function halo(c, size, a) {
     if (!haloTex) { const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); haloTex = new T.CanvasTexture(k); }
-    const s = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: a === undefined ? 0.6 : a, depthWrite: false, blending: T.AdditiveBlending })); s.scale.set(size, size, 1); return s;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: a === undefined ? 0.6 : a, depthWrite: false, blending: T.AdditiveBlending })); s.scale.set(size, size, 1); s.userData.a = s.material.opacity; halos.push(s); return s;
   }
   function mesh(g, c, x, y, z, o) {
     const m = new T.Mesh(g, typeof c === 'string' ? mat(c, o) : c);
@@ -102,11 +111,12 @@
       }
       geo.computeVertexNormals(); return geo;
     };
-    const top = shape(new T.CylinderGeometry(16, 15.6, 1, 56), 0); g.add(mesh(top, grain(new T.MeshStandardMaterial({ color: C3('#1c252b'), metalness: 0.2, roughness: 0.95 }), 5), 0, -0.5, 0));
+    const top = shape(new T.CylinderGeometry(16, 15.6, 1, 56), 0); g.add(mesh(top, paintable(grain(new T.MeshStandardMaterial({ metalness: 0.2, roughness: 0.95 }), 5), '#1c252b', '#4fae34'), 0, -0.5, 0));
     g.add(mesh(shape(new T.CylinderGeometry(15.7, 14.6, 1.4, 48, 1), 0), '#59646d', 0, -1.6, 0));
-    const rock = shape(new T.CylinderGeometry(14.7, 1.2, 15, 26, 6), 1.5); g.add(mesh(rock, new T.MeshStandardMaterial({ color: C3('#4a555e'), metalness: 0.35, roughness: 0.6, flatShading: true }), 0, -9.6, 0));
+    const rock = shape(new T.CylinderGeometry(14.7, 1.2, 15, 26, 6), 1.5); g.add(mesh(rock, paintable(new T.MeshStandardMaterial({ metalness: 0.35, roughness: 0.6, flatShading: true }), '#4a555e', '#b57a43'), 0, -9.6, 0));
     g.children[2].receiveShadow = false;
     // Paths
+    const lanePaint = paintable(new T.MeshStandardMaterial({ metalness: 0.3, roughness: 0.55, side: T.DoubleSide }), '#5b666e', '#f6e0a8');
     const lane = (pts, w) => {
       const c = new T.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z))), n = 26, v = [], idx = [];
       for (let i = 0; i <= n; i++) {
@@ -115,7 +125,7 @@
         if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
       }
       const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(v, 3)); b.setIndex(idx); b.computeVertexNormals();
-      const m = mesh(b, new T.MeshStandardMaterial({ color: C3('#5b666e'), metalness: 0.3, roughness: 0.55, side: T.DoubleSide }), 0, 0, 0); m.castShadow = false; g.add(m);
+      const m = mesh(b, lanePaint, 0, 0, 0); m.castShadow = false; g.add(m);
     };
     lane([[-7.6, 6.6], [-3, 7], [0.5, 7.4], [5, 7.6], [8, 6.5]], 0.62); lane([[0.5, 7.4], [1.6, 3], [6, -0.4], [14.5, -0.5]], 0.62);
     lane([[1.6, 3], [-1, -1.6], [-6, -4.4], [-9.6, -4.4]], 0.5); lane([[-1, -1.6], [0.6, -4.4], [5.6, -5.8]], 0.5); lane([[-7.6, 6.6], [-10, 3], [-12, 1.6]], 0.5);
@@ -228,6 +238,7 @@
     if (v.hair === 'long' || v.hair === 'bob' || v.hair === 'braid') P.head.add(oval(hair, 0, v.hair === 'bob' ? -0.045 : -0.09, -0.052, 0.108, v.hair === 'bob' ? 0.085 : 0.14, 0.062));
     if (v.hair === 'curly') for (let k = 0; k < 9; k++) { const w = k * 0.7; P.head.add(oval(hair, Math.cos(w) * 0.085, 0.07 + 0.035 * Math.sin(k * 2.1), -0.02 - Math.abs(Math.sin(w)) * 0.07 + (k % 3) * 0.02, 0.04, 0.04, 0.04)); }
     if (extra.includes('beard') || extra.includes('longbeard')) { const long = extra.includes('longbeard'), b = mesh(BODY.beard, hair, 0, long ? -0.012 : 0.004, 0.004); b.scale.set(0.11, long ? 0.18 : 0.135, 0.114); P.head.add(b); }
+    if (extra.includes('moustache')) P.head.add(oval(hair, -0.014, -0.036, 0.1, 0.019, 0.007, 0.01), oval(hair, 0.014, -0.036, 0.1, 0.019, 0.007, 0.01));
     if (extra.includes('cap') || extra.includes('hat')) { const felt = soft('#2c3f4c', { roughness: 0.9 }), top = mesh(BODY.cap, felt, 0, 0.038, -0.006); top.scale.set(0.118, 0.105, 0.12); top.rotation.x = -0.12; P.head.add(top, oval(felt, 0, 0.045, extra.includes('hat') ? 0 : 0.075, extra.includes('hat') ? 0.165 : 0.085, 0.008, extra.includes('hat') ? 0.165 : 0.085)); }
     const trunk = mesh(BODY.trunk, wear), collar = mesh(BODY.collar, extra.includes('scarf') || extra.includes('collar') ? soft('#d2691e', { roughness: 0.9 }) : wear, 0, 0.575, 0.005), neck = mesh(new T.CylinderGeometry(0.05, 0.062, 0.17, 18), skin, 0, 0.64, 0.004), belt = mesh(BODY.belt, boot, 0, 0.19, 0); trunk.scale.set(1.05, 1, 0.72); collar.rotation.x = Math.PI / 2 + 0.12; belt.rotation.x = Math.PI / 2; belt.scale.y = 0.74;
     P.chest = at(0, 0, 0, trunk, collar, neck, belt, P.al.sh, P.ar.sh, P.head); P.hips = at(0, 0.93, 0, P.chest, P.l.hip, P.r.hip);
@@ -326,11 +337,12 @@
   const BUILDABLE = ['bell', 'library', 'lookout', 'workshop', 'orchard', 'guest', 'clock', 'square'];
 
   // A dark photo studio for the metal to reflect: a big soft light on the left, a cyan strip on the right.
-  function studio(dark) {
+  function studio(dark, bright) {
     const s = new T.Scene(), p = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: C3(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     // A painted sphere, not scene.background: this three.js version stores a plain background wrongly in the reflection map.
-    s.add(new T.Mesh(new T.SphereGeometry(40, 16, 12), new T.MeshBasicMaterial({ color: C3(dark ? '#04070a' : '#1a242b'), side: T.BackSide })));
+    s.add(new T.Mesh(new T.SphereGeometry(40, 16, 12), new T.MeshBasicMaterial({ color: C3(bright ? '#5f8fae' : dark ? '#04070a' : '#1a242b'), side: T.BackSide })));
     if (dark) { p('#eaf4ff', 7, 1.8, 9, -10, 3, 2.2); p('#b4c4ce', 0.55, 7, 6, -5, 4, 9); p('#ffffff', 2.6, 8, 2, -2, 10, 1); p('#3fe0f5', 5, 1.4, 11, 10, 1, -4); }
+    else if (bright) { p('#fff6e0', 1.2, 10, 8, -9, 8, 5); p('#e8f6ff', 0.8, 12, 4, 0, 10, 0); }
     else { p('#eef6ff', 9, 7, 8, -9, 6, 5); p('#ffffff', 4, 12, 2.5, 0, 10, 0); p('#3fe0f5', 6, 1.6, 12, 10, 1, -3); p('#8fb0c4', 1.6, 4, 7, 5, 2, 10); p('#ff7a1a', 1.2, 8, 1, 0, -8, 4); }
     const g = new T.PMREMGenerator(ren), t = g.fromScene(s, 0.03).texture; g.dispose(); return t;
   }
@@ -341,7 +353,7 @@
     if (!ren) return false;
     ok = true;
     ren.outputEncoding = T.sRGBEncoding; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.25; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
-    scene = new T.Scene(); scene.fog = new T.FogExp2('#0a0f13', 0.0042); scene.environment = studio();
+    scene = new T.Scene(); scene.fog = new T.FogExp2('#0a0f13', 0.0042); rooms = [studio()]; scene.environment = rooms[0];
     sky = new T.Mesh(new T.SphereGeometry(260, 24, 16), new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, uniforms: { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() } },
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -350,20 +362,23 @@
     hemi = new T.HemisphereLight('#9fc4d8', '#11161b', 0.35); sun = new T.DirectionalLight('#fff', 1);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
     Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 5, far: 90 });
-    const rim = new T.DirectionalLight(CYAN, 0.9); rim.position.set(24, 10, -26);
+    rim = new T.DirectionalLight(CYAN, 0.9); rim.position.set(24, 10, -26);
     island = new T.Group(); scene.add(sky, hemi, sun, rim, island); island.add(land());
     const pts = [], sr = root.Core.rng(11); for (let i = 0; i < 700; i++) { const a = sr() * 6.283, h = 0.02 + sr() * 0.95, q = Math.sqrt(1 - h * h) * 240; pts.push(Math.cos(a) * q, h * 240, Math.sin(a) * q); }
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#a9c6d4', size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.55, fog: false })));
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); stars = new T.Points(sg, new T.PointsMaterial({ color: '#a9c6d4', size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.55, fog: false })); scene.add(stars);
 
     const r = root.Core.rng(5), puffs = [0, 1, 2].map((q) => {
       const k = document.createElement('canvas'); k.width = k.height = 256; const x = k.getContext('2d');
       for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = Math.sqrt(r()), u = 128 + Math.cos(a) * d * 70, v = 142 + Math.sin(a) * d * 36, z = 22 + r() * 34, g = x.createRadialGradient(u, v, 0, u, v, z), lit = Math.round(70 + 120 * Math.max(0, 1 - v / 190) + r() * 25); g.addColorStop(0, `rgba(${lit},${lit},${lit},.34)`); g.addColorStop(1, `rgba(${lit},${lit},${lit},0)`); x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
-      return new T.SpriteMaterial({ map: new T.CanvasTexture(k), color: '#43596a', transparent: true, opacity: 0.6, depthWrite: false, rotation: (q - 1) * 0.12 });
+      // The same puff in pure white, for the bright look.
+      const u = document.createElement('canvas'); u.width = u.height = 256; const y = u.getContext('2d'); y.drawImage(k, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff'; y.fillRect(0, 0, 256, 256);
+      const maps = [new T.CanvasTexture(k), new T.CanvasTexture(u)]; skies.push(maps);
+      return new T.SpriteMaterial({ map: maps[0], color: '#43596a', transparent: true, opacity: 0.6, depthWrite: false, rotation: (q - 1) * 0.12 });
     });
     clouds = new T.Group();
     for (let i = 0; i < 120; i++) { const m = new T.Sprite(puffs[i % 3]), a = r() * 6.283, q = 20 + Math.sqrt(r()) * 95, z = 24 + r() * 30; m.position.set(Math.cos(a) * q, -15 - r() * 9, Math.sin(a) * q); m.scale.set(z * 1.7, z * 0.75, 1); clouds.add(m); }
     // Pools of real light: warm from the inn, market and school windows, cyan from the pavilion and lighthouse.
-    [['#ff9a4a', 1.5, 11, -6.4, 2.2, 7.4], ['#ff9a4a', 1.3, 9, 0.5, 2.4, 7.2], ['#ff9a4a', 0.9, 8, 3.4, 1.8, -0.4], [CYAN, 1.6, 10, 8, 1.7, 6], [CYAN, 1.5, 17, -10, 8.6, -4.6]].forEach(([c, k, d, x, y, z]) => { const l = new T.PointLight(C3(c), k, d, 1.6); l.position.set(x, y, z); island.add(l); });
+    [['#ff9a4a', 1.5, 11, -6.4, 2.2, 7.4], ['#ff9a4a', 1.3, 9, 0.5, 2.4, 7.2], ['#ff9a4a', 0.9, 8, 3.4, 1.8, -0.4], [CYAN, 1.6, 10, 8, 1.7, 6], [CYAN, 1.5, 17, -10, 8.6, -4.6]].forEach(([c, k, d, x, y, z]) => { const l = new T.PointLight(C3(c), k, d, 1.6); l.position.set(x, y, z); island.add(l); pools.push([l, k]); });
     island.add(clouds); makeBust();
     ['market', 'green', 'inn', 'dock', 'light', 'mill', 'farm', 'school'].forEach((k) => { const g = MAKE[k](); g.position.set(PLACES[k].x, 0, PLACES[k].z); island.add(g); props.push(g); });
     BUILDABLE.forEach((k) => {
@@ -382,12 +397,12 @@
     home.position.set(19.4, 0.2, 2.6); home.rotation.y = -0.5; island.add(roam, home, far); bobs.push([home, 'float', 0.2]);
     ships.push({ o: roam, r: 25, y: 7, s: 0.055, a: 2.4 }, { o: far, r: 38, y: 2, s: -0.035, a: 4.4 });
     LAMPS.forEach((_, i) => {
-      const lit = new T.MeshStandardMaterial({ color: C3('#2c3740'), emissive: C3(CYAN), emissiveIntensity: 0, roughness: 0.16, metalness: 0.5 });
+      const lit = paintable(new T.MeshStandardMaterial({ emissive: C3(CYAN), emissiveIntensity: 0, roughness: 0.16, metalness: 0.5 }), '#2c3740', '#ff7a14');
       const cap = mesh(new T.TorusGeometry(0.42, 0.07, 10, 30), '#c3ced5', 0, 0.86, 0), foot = mesh(new T.TorusGeometry(0.46, 0.09, 10, 30), '#c3ced5', 0, -0.86, 0), hl = halo(CYAN, 6.4, 0); cap.rotation.x = foot.rotation.x = Math.PI / 2;
       const g = group(mesh(new T.SphereGeometry(0.95, 32, 24), lit, 0, 0, 0), cap, foot, cyl(0.03, 0.03, 0.5, '#c3ced5', 0, 0.86, 0, 8), hl);
       g.visible = false; scene.add(g); lampObjs.push({ g, lit, hl, on: 0, to: 0 });
     });
-    setPose(true); resize(); paint();
+    wear(); setPose(true); resize(); paint();
     addEventListener('resize', resize); new ResizeObserver(resize).observe(canvas.parentElement);
     let px = null; canvas.style.touchAction = 'pan-y';
     canvas.addEventListener('pointerdown', (e) => { px = e.clientX; }); addEventListener('pointerup', () => { px = null; });
@@ -400,13 +415,28 @@
     if (!cam) return;
     const asp = Math.max(0.4, (W - Math.abs(shiftTo) * 2) / H);
     if (view === 'dock') { to.p = V(18, 9, 18); to.l = V(60, 12, -30); }
-    else if (view === 'title') { const d = Math.max(6.4, 5 / asp); to.p = V(0.5, 80.1, d); to.l = V(0, 79.72, 0); }
-    else if (view === 'hub') { const d = Math.min(120, Math.max(56, 72 / asp)), up = 0.5; to.p = V(Math.sin(yaw) * d * Math.cos(up), d * Math.sin(up), Math.cos(yaw) * d * Math.cos(up)); to.l = V(1.5, -0.6, 0); }
+    else if (view === 'title' && !bright) { const d = Math.max(6.4, 5 / asp); to.p = V(0.5, 80.1, d); to.l = V(0, 79.72, 0); }
+    else if (view === 'hub' || view === 'title') { const d = Math.min(120, Math.max(56, 72 / asp)) * (view === 'title' ? 1.22 : 1), up = 0.5; to.p = V(Math.sin(yaw) * d * Math.cos(up), d * Math.sin(up), Math.cos(yaw) * d * Math.cos(up)); to.l = V(1.5, -0.6, 0); }
     else { const p = PLACES[view], d = Math.max(9.6, 8 / asp, p.h * 1.5); to.p = V(p.x + 0.9, 1.75, p.z + d); to.l = V(p.x, 1.2 + p.h * 0.17, p.z); }
     if (now || calm || !at.p) { at.p = to.p.clone(); at.l = to.l.clone(); }
   }
   const lerpC = (list, t) => { const k = t * (list.length - 1), i = Math.min(list.length - 2, Math.floor(k)); return new T.Color(list[i]).lerp(new T.Color(list[i + 1]), k - i); };
+  // Puts the dark or the bright look on everything that is already there.
+  function wear() {
+    if (!ok) return;
+    Object.values(mats).forEach(dress); own.forEach(([m, a, b, k]) => { m.color = C3(bright ? b : a); m.metalness = bright ? 0 : k; });
+    if (bright && !rooms[1]) rooms[1] = studio(false, true); scene.environment = rooms[bright ? 1 : 0]; scene.fog.color = new T.Color(bright ? '#9fd4f2' : '#0a0f13');
+    hemi.color = new T.Color(bright ? '#e6f6ff' : '#9fc4d8'); hemi.groundColor = new T.Color(bright ? '#b9d98f' : '#11161b'); rim.color = new T.Color(bright ? '#ffffff' : CYAN); rim.intensity = bright ? 0.3 : 0.9;
+    stars.visible = !bright; pools.forEach(([l, k]) => { l.intensity = bright ? 0 : k; }); halos.forEach((h) => { h.material.opacity = h.userData.a * (bright ? 0.4 : 1); });
+    skies.forEach((maps, i) => { const m = clouds.children[i].material; m.map = maps[bright ? 1 : 0]; m.color.set(bright ? '#ffffff' : '#43596a'); if (bright) m.color.multiplyScalar(1.7); m.opacity = bright ? 0.75 : 0.6; });
+    lampObjs.forEach((l) => { l.lit.emissive = C3(bright ? '#fff0a0' : CYAN); }); Object.values(rings).forEach((r) => { r.material.blending = bright ? T.NormalBlending : T.AdditiveBlending; });
+    paint();
+  }
   function paint() {
+    if (bright) {
+      const s = sky.material.uniforms; s.a.value = lerpC(['#2f98ee', '#3f9ce6', '#5b8ede'], day); s.b.value = lerpC(['#c4ecff', '#d9f1ff', '#ffdcae'], day); s.c.value = lerpC(['#8fd3fb', '#9ad6f8', '#f9c795'], day);
+      sun.color = lerpC(['#fff4dc', '#ffeecb', '#ffd39a'], day).convertSRGBToLinear(); sun.intensity = 1.75 - day * 0.25; sun.position.set(-20 + day * 6, 26 - day * 11, 18); hemi.intensity = 0.3; ren.toneMappingExposure = 0.92; beam.material.opacity = 0.05; return;
+    }
     sky.material.uniforms.a.value = lerpC(['#070b0f', '#070a0e', '#06070a'], day); sky.material.uniforms.b.value = lerpC(['#16303c', '#1a2a33', '#4a2814'], day); sky.material.uniforms.c.value = lerpC(['#070b0e', '#070a0d', '#0c0807'], day);
     sun.color = lerpC(['#e9f4ff', '#f2ece6', '#ffb27a'], day).convertSRGBToLinear(); sun.intensity = 2.7 - day * 0.8; sun.position.set(-20 + day * 6, 26 - day * 11, 18);
     ren.toneMappingExposure = 1.25; beam.material.opacity = 0.07 + day * 0.07; const t = view === 'title'; hemi.intensity = t ? 0.06 : 0.35;
@@ -462,7 +492,7 @@
     ships.forEach((s) => { if (!calm) s.a += s.s * dt; s.o.position.set(Math.cos(s.a) * s.r, s.y + Math.sin(t * 0.7 + s.r) * (calm ? 0 : 0.35), Math.sin(s.a) * s.r - 6); s.o.rotation.y = -s.a - Math.PI / 2 + (s.s < 0 ? Math.PI : 0) + Math.PI; });
     for (let i = bits.length - 1; i >= 0; i--) if (bits[i](dt)) bits.splice(i, 1);
     lampObjs.forEach((l, i) => {
-      l.on += (l.to - l.on) * (1 - Math.exp(-dt * 16)); l.lit.emissiveIntensity = 0.04 + l.on * 2.6; l.hl.material.opacity = l.on * 0.85; l.g.scale.setScalar(1 + l.on * 0.1);
+      l.on += (l.to - l.on) * (1 - Math.exp(-dt * 16)); l.lit.emissiveIntensity = bright ? l.on * 0.9 : 0.04 + l.on * 2.6; l.hl.material.opacity = l.on * (bright ? 0.5 : 0.85); l.g.scale.setScalar(1 + l.on * 0.1);
       if (l.g.visible && !calm) l.g.rotation.y = Math.sin(t + i) * 0.1;
     });
     ren.render(scene, cam);
@@ -472,7 +502,7 @@
   function project(v) { const p = v.clone().project(cam); return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H]; }
   function sparkle(x, y, z, n) {
     if (calm || !ok) return;
-    const cs = [CYAN, '#ffffff', EMBER, CYAN, '#bfe9f2'];
+    const cs = bright ? ['#ff4f4f', '#ffd21f', '#2f86ff', '#3fbf5a', '#ffffff'] : [CYAN, '#ffffff', EMBER, CYAN, '#bfe9f2'];
     for (let i = 0; i < n; i++) {
       const m = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), new T.MeshBasicMaterial({ color: cs[i % 5] })), a = Math.random() * 6.283, s = 2 + Math.random() * 4, v = V(Math.cos(a) * s, 3 + Math.random() * 5, Math.sin(a) * s); let life = 1.5;
       m.position.set(x, y, z); scene.add(m);
@@ -491,15 +521,17 @@
   root.World = {
     init, PLACES, LAMPS, get ok() { return ok; }, onframe: null,
     go(v) {
-      const cut = v === 'title' || view === 'title'; view = v; const dock = v === 'dock', title = v === 'title'; lampObjs.forEach((l) => { l.g.visible = dock; l.to = 0; }); if (!ok) return;
-      folk.visible = !dock; bust.visible = title; island.visible = !title; Object.values(rings).forEach((r) => { if (v !== 'hub') r.userData.to = 0; });
+      const cut = v === 'title' || view === 'title'; view = v; const dock = v === 'dock', title = v === 'title', head = title && !bright; lampObjs.forEach((l) => { l.g.visible = dock; l.to = 0; }); if (!ok) return;
+      folk.visible = !dock; bust.visible = head; island.visible = !head; ships.forEach((q) => { q.o.visible = !title; }); Object.values(rings).forEach((r) => { if (v !== 'hub') r.userData.to = 0; });
       const inWay = (g) => { const q = PLACES[v], a = g.position; g.visible = title || v === 'hub' || dock || !q || !(a.z > q.z + 2 && Math.abs(a.x - q.x) < 7); };
       props.forEach(inWay); Object.keys(sites).forEach((k) => { if (built[k]) inWay(built[k]); else inWay(sites[k]); });
       const p = PLACES[v]; host.g.visible = !!p && !dock; if (p) { hostHow = { green: 'wave', market: 'talk', inn: 'talk', light: 'lantern' }[v] || ''; host.seed = 1.4 - last / 1000; host.g.position.set(p.x - 0.75, 0.03, p.z + 4.3); host.g.rotation.y = 0.3; host.ar.hand.children.forEach((c) => { c.visible = hostHow === 'lantern'; }); }
       paint(); setPose(cut);
     },
     // Lights the ground under the places you can visit: cyan for open, orange for double pay.
-    mark(map) { Object.keys(rings).forEach((k) => { rings[k].userData.to = map[k] ? 0.55 : 0; if (map[k]) rings[k].material.color.set(map[k] === 2 ? EMBER : CYAN); }); },
+    mark(map) { Object.keys(rings).forEach((k) => { rings[k].userData.to = map[k] ? 0.55 : 0; if (map[k]) rings[k].material.color.set(bright ? (map[k] === 2 ? '#ff8a1f' : '#ffffff') : map[k] === 2 ? EMBER : CYAN); }); },
+    // 'bright' or anything else, which means dark. It can change at any moment.
+    look(v) { const k = v === 'bright'; if (k === bright) return; bright = k; if (!ok) return; wear(); if (view === 'title') root.World.go('title'); },
     part: '', partAt(k) { if (!ok || !bust.visible) return null; const v = V(...PARTS[k]); bust.userData.turn.updateWorldMatrix(true, false); return project(v.applyMatrix4(bust.userData.turn.matrixWorld)); },
     // Slides the picture so its subject stays in the part of the screen that no panel covers.
     shift(px, py) { shiftTo = px; liftTo = py || 0; if (calm || view === 'dock' || view === 'title') { shift = shiftTo; lift = liftTo; } if (ren) resize(); },

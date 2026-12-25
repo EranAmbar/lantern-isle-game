@@ -5,9 +5,9 @@ const Game = (() => {
   const VILLAGER = Object.fromEntries(Content.VILLAGERS.map((v) => [v.id, v]));
 
   // ---------- Saved progress ----------
-  const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3 },
+  const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], faces: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3, looks: 2 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
-    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, shone: 0, born: Date.now(), at: 0 });
+    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', age: '', born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
   const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, C.upgrade(o || {}, fresh())); };
@@ -39,7 +39,7 @@ const Game = (() => {
   // Points the 3D view at the free part of the screen: beside the panel, or above it on a phone.
   function aim() {
     const flat = innerHeight <= 520 && innerWidth > 560, slim = innerWidth <= 760 && !flat, W = innerWidth, H = innerHeight;
-    if (Game.where === 'title') return World.shift(slim ? 0 : -W * 0.2, slim ? H * 0.17 : 0);
+    if (Game.where === 'title') return World.shift(slim ? 0 : -W * 0.2, !slim ? 0 : H * (World.partAt('ears') ? 0.17 : 0.27));
     if (flat) return World.shift(panel.hidden ? W * 0.26 : panel.className === 'low' ? 0 : W * (panel.className ? 0.37 : 0.29));
     if (!panel.hidden) return slim ? World.shift(0, panel.className ? 0 : Math.min(H * 0.27, panel.offsetHeight / 2)) : World.shift(panel.className ? 0 : Math.min(560, W * 0.46) / 2);
     const list = $('places').firstElementChild; World.shift(0, slim && list ? H / 2 - ($('hud').getBoundingClientRect().bottom + list.getBoundingClientRect().top) / 2 : 0);
@@ -61,12 +61,12 @@ const Game = (() => {
 
   // ---------- Pictures ----------
   const ICON = {
-    coin: '<svg viewBox="0 0 48 48" fill="none" stroke="#ff8a33" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/></svg>',
-    note: '<svg viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h18l9 9v29H11zM29 5v9h9M18 23h13M18 31h13"/></svg>',
-    sun: '<svg viewBox="0 0 48 48" fill="none" stroke="#ff8a33" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="9" fill="#ff8a33"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38"/></svg>',
-    ear: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#3fe0f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19h8l11-9v28l-11-9H7zM33 18q5 6 0 12M38 12q11 12 0 24"/></svg>',
-    mic: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#f7f5f3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="4" width="14" height="25" rx="7" fill="#ff7a1a" stroke="#ff7a1a"/><path d="M10 22q0 14 14 14t14-14M24 36v8M16 44h16"/></svg>',
-    lantern: '<svg viewBox="0 0 48 48" fill="none" stroke="#3fe0f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4v6M16 10h16M14 16h20q7 9 0 20H14q-7-11 0-20zM16 42h16"/><circle cx="24" cy="26" r="4.5" fill="#3fe0f5"/></svg>',
+    coin: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ember)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/></svg>',
+    note: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h18l9 9v29H11zM29 5v9h9M18 23h13M18 31h13"/></svg>',
+    sun: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ember)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="9" fill="var(--ember)"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38"/></svg>',
+    ear: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="var(--cyan)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19h8l11-9v28l-11-9H7zM33 18q5 6 0 12M38 12q11 12 0 24"/></svg>',
+    mic: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="4" width="14" height="25" rx="7" fill="#ff7a1a" stroke="#ff7a1a"/><path d="M10 22q0 14 14 14t14-14M24 36v8M16 44h16"/></svg>',
+    lantern: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--cyan)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4v6M16 10h16M14 16h20q7 9 0 20H14q-7-11 0-20zM16 42h16"/><circle cx="24" cy="26" r="4.5" fill="var(--cyan)"/></svg>',
     rope: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><g stroke="#d6a968" stroke-width="10"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><g stroke="#8a5f2f" stroke-width="10" stroke-linecap="butt" stroke-dasharray="2.5 5.5"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><path d="M36 7v26M44 6v28M52 7v26" stroke="#f0d3a0" stroke-width="7"/></svg>',
     bread: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><path d="M28 22h40c18 0 26 14 17 25v24q0 7-7 7H28z" fill="#b8652a"/><path d="M60 27q-6 6-5 15M73 28q-6 6-5 15M84 34q-5 4-5 11" stroke="#eeb06a" stroke-width="4.5"/><path d="M12 47C3 36 11 22 27 22h6c16 0 24 14 15 25v24q0 7-7 7H19q-7 0-7-7z" fill="#f8dcab" stroke="#b8652a" stroke-width="5"/><g fill="#dfb074"><circle cx="24" cy="40" r="2.5"/><circle cx="36" cy="48" r="3"/><circle cx="24" cy="58" r="3"/><circle cx="37" cy="65" r="2.5"/><circle cx="35" cy="34" r="2"/></g></svg>',
     honey: '<svg viewBox="0 0 96 96" fill="none"><rect x="10" y="30" width="54" height="58" rx="13" fill="#f0a01c"/><path d="M17 40v34" stroke="#ffd77a" stroke-width="5" stroke-linecap="round"/><rect x="13" y="13" width="48" height="13" rx="5" fill="#efe7d3"/><path d="M12 27h50v9q0 6-4.5 6T53 36t-5 0v16q0 6-5 6t-5-6V38q-3-3-6 0v5q0 5-5 5t-5-5v-6q-10 2-10-10z" fill="#ffc540"/><g transform="rotate(-14 78 42)"><ellipse cx="73" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(-20 73 31)"/><ellipse cx="82" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(20 82 31)"/><ellipse cx="78" cy="43" rx="14" ry="9" fill="#ffd23f"/><path d="M73 35v16M80 34.5v17M87 37v12" stroke="#2a1c08" stroke-width="4"/></g></svg>',
@@ -94,7 +94,7 @@ const Game = (() => {
       volume(v) { st.vol = v; if (out) out.gain.value = v * v * 1.7; },
       stop() { on.forEach((n) => { try { n.stop(); } catch (e) { /* already over */ } }); on = []; },
       play(buf, at, from, len) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
-      async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); Film.talk(document.body.classList.contains('speaking')); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); Film.talk(false); } },
+      async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); } },
       // One number a second, timed by the sound card.
       async digits(list) { const t = ctx.currentTime + 0.15; list.forEach((d, i) => { const m = Lang.voice['d' + d]; S.play(words[Lang.code], t + i, m[0] - 0.04, m[1] + 0.1); }); await sleep(list.length * 1000 + 50); },
       async tale(id) { const k = Lang.code + id, b = (tales[k] = tales[k] || (await live(S.file(id)))); S.play(b, ctx.currentTime + 0.05, 0); await sleep(b.duration * 1000); },
@@ -170,7 +170,7 @@ const Game = (() => {
   // ---------- The island map ----------
   const SPOTS = [
     ['green', 'Village Green', 'Faces and names'], ['market', 'Market', 'Spoken orders'], ['inn', 'Inn', 'Stories and talks'],
-    ['dock', 'Sky Dock', 'Lantern paths'], ['bell', 'Bell Tower', 'Bell tunes'], ['light', 'Lighthouse', 'Memory check-up'],
+    ['dock', 'Sky Dock', 'Lantern paths'], ['bell', 'Bell Tower', 'Bell tunes'], ['lookout', 'Lookout', 'Quick looks'], ['light', 'Lighthouse', 'Memory check-up'],
   ];
   const plan = () => C.schedule(C.mine(st.sessions, Lang.code), C.dayKey(new Date()));
   function why(k) {
@@ -182,13 +182,14 @@ const Game = (() => {
   function hub(msg) {
     run(async () => {
       if (st.turns <= 0) return Play.evening();
+      if (Walk.ready()) return Walk.start();
       Game.where = 'hub'; panel.hidden = true; panel.innerHTML = ''; $('lamps').hidden = true; check.hidden = true;
       World.sleep(false); World.go('hub'); World.time(1 - st.turns / maxTurns());
       const all = maxTurns();
       $('hud').hidden = false;
       $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button></div>`;
       $('b-build').onclick = () => run(shop); $('b-fam').onclick = () => run(Family.board); $('b-prog').onclick = () => run(() => Progress.show()); $('b-set').onclick = () => run(settings);
-      const open = SPOTS.filter(([k]) => k !== 'bell' || st.built.includes('bell'));
+      const open = SPOTS.filter(([k]) => C.opened(st, k));
       const one = ([k, n, sub]) => { const no = why(k), p = plan(); return `<button data-go="${k}" class="${!no && st.double.includes(k) ? 'double' : ''}" ${no ? 'disabled' : ''}>${L(n)}<small>${L(no || sub)}</small>${no || k === 'light' ? '' : Levels.small(k)}${!no && st.double.includes(k) ? '<span class="badge">' + L('Pays double') + '</span>' : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
       const slim = innerWidth <= 760 || innerHeight <= 520 || !World.ok;
       const say = msg || (st.met.length < 4 ? L('Start at the Village Green to meet the villagers.') : st.turns === 1 ? L('The sun is low. One turn left today.') : slim ? L('Where to next, {0}?', esc(Store.who.name)) : L('{0} turns of daylight left. Where to next, {1}?', st.turns, esc(Store.who.name)));
@@ -200,7 +201,7 @@ const Game = (() => {
     });
   }
   function chips() {
-    const box = $('chips'); box.hidden = Game.where !== 'title' || !World.ok || innerWidth < 900; if (box.hidden) return;
+    const box = $('chips'); box.hidden = Game.where !== 'title' || !World.partAt('ears') || innerWidth < 900; if (box.hidden) return;
     const side = { eyes: -112, ears: -8, mouth: 42 }, edge = World.partAt('ears'); if (!edge) return;
     for (const c of box.children) { const p = World.partAt(c.dataset.p); if (!p) continue; c.style.transform = `translate(${Math.min(innerWidth - c.offsetWidth - 16, edge[0] + 44).toFixed(1)}px,${(p[1] + side[c.dataset.p]).toFixed(1)}px)`; c.classList.toggle('on', World.part === c.dataset.p); }
   }
@@ -237,7 +238,7 @@ const Game = (() => {
   const SHOP = [
     ['bell', 'Bell Tower', 30, 'Opens a new place: remember tunes by ear.'],
     ['library', 'Library', 40, 'One extra note to write each morning.'],
-    ['lookout', 'Lookout', 50, '2 extra coins for every ship you guide in.'],
+    ['lookout', 'Lookout', 50, 'Opens a new place: quick looks. Also 2 extra coins for every ship you guide in.'],
     ['workshop', 'Workshop', 50, '1 extra coin for every correct delivery.'],
     ['orchard', 'Orchard', 60, '8 coins every morning.'],
     ['guest', 'Guest House', 70, 'Eight more villagers can move in.'],
@@ -265,12 +266,13 @@ const Game = (() => {
     const bad = Store.trouble || !Store.stored;
     draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}${btn('how', L('How to play'))}</div>
       <h3>${L('Language')}</h3>${langs('s-lang')}
+      <h3>${L('Colors')}</h3>${looks()}<p class="small">${L('The check-up looks the same in both, so results can be compared.')}</p>
       <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div>${btn('test', L('Play a voice'))}</div>
       <label class="tick" for="s-cap"><input type="checkbox" id="s-cap" ${st.captions ? 'checked' : ''}><span>${L('Show spoken words on screen')}</span></label><p class="small">${L('Use this if voices are hard to hear. Stories and names you heard with words on screen are not counted as heard.')}</p>
       ${Voice.has ? `<label class="tick" for="s-speak"><input type="checkbox" id="s-speak" ${st.speak ? 'checked' : ''}><span>${L('Let me answer by speaking')}</span></label><p class="small">${L('Claude’s dictation service turns your voice into text. The game saves only your score, not your words. The Lighthouse check-up always uses taps, so a misheard word cannot lower your result.')}</p>` : `<p class="small">${L('The microphone is not available here, but you can still tell each story aloud in the evening and tick what you said.')}</p>`}
       <h3>${L('Family')}</h3>${Family.ticks()}
       <h3>${L('Backup')}</h3><p>${L(WHERE[Store.kind])}</p>${bad ? `<p class="no">${L(!Store.stored ? 'This browser is not letting the game save. Copy a backup code before you close the page.' : 'The last save did not get through. It is kept on this device and will be sent again.')}</p>` : ''}<div class="row">${btn('copy', L('Copy a backup code'))}</div>
-      <label for="s-code">${L('Restore from a code')}<textarea id="s-code" spellcheck="false" dir="ltr"></textarea></label><div class="row">${btn('restore', L('Restore'))}${btn('wipe', L('Start over'))}${btn('remove', L('Remove this player'))}</div><p id="s-msg" role="status">${note || ''}</p><p class="small">${L('The English voices were made with Kokoro (Apache 2.0). The Hebrew voices were made with BlueTTS, from the LibriTTS-R recordings (CC BY 4.0).')}</p>`, 'wide');
+      <label for="s-code">${L('Restore from a code')}<textarea id="s-code" spellcheck="false" dir="ltr"></textarea></label><div class="row">${btn('restore', L('Restore'))}${btn('wipe', L('Start over'))}${btn('remove', L('Remove this player'))}</div><p id="s-msg" role="status">${note || ''}</p><p class="small">${L('The English voices were made with Kokoro (Apache 2.0). The Hebrew voices were made with BlueTTS, from the LibriTTS-R recordings (CC BY 4.0).')}</p><p class="small">${L('The villagers’ faces were made by a computer. None of them is a real person. They come from {0} by Pot and Carstensen (2025), {1}. The background was changed.', '<a href="https://osf.io/vfn5c" target="_blank" rel="noopener">GIRAF</a>', '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>')}</p>`, 'wide');
     $('s-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
     $('s-cap').onchange = (e) => { st.captions = e.target.checked; save(); };
     if ($('s-speak')) $('s-speak').onchange = (e) => { st.speak = e.target.checked; save(); };
@@ -281,19 +283,24 @@ const Game = (() => {
     for (;;) {
       const { v, el } = await tap();
       if (v.startsWith('lang-')) { await live(speak(v.slice(5), true)); return settings(); }
+      if (v.startsWith('look-')) { st.look = v.slice(5); look(st.look); save(); return settings(); }
       if (v === 'switch') return change();
       if (v === 'how') return Demo.list();
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
       if (v === 'test') await Sound.say('i_Orla');
       if (v === 'copy') { if (await copyCode()) msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); else { $('s-code').value = C.pack(st); $('s-code').select(); msg(L('Copy the code from the box above.')); } }
       if (v === 'restore') { const o = C.unpack($('s-code').value); if (!o) msg(L('That code does not work. Check that you pasted all of it.')); else { refill(Object.assign(o, { born: Date.now(), lang: Lang.code })); save(); setup(); return hub(L('Welcome back. Your progress is restored.')); } }
-      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
+      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
       if (v === 'remove' && twice(v, el, L('Yes, remove {0}', Store.who.name), L('This removes the player from the list, with the island, points and check-up results.'))) { try { await Store.remove(); return enter(); } catch (e) { msg(Family.trouble(e)); } }
     }
   }
 
   // ---------- Starting up ----------
-  function setup() { World.build(st.built); World.people(st.met.map((id) => VILLAGER[id])); Sound.volume(st.vol); }
+  // The colors: dark or bright. Each player has their own, and the title page shows the last one used here.
+  const LOOK = 'lantern-isle-look';
+  function look(v) { document.documentElement.classList.toggle('bright', v === 'bright'); World.look(v); try { localStorage.setItem(LOOK, v); } catch (e) { /* asked again next time */ } }
+  const looks = () => `<div class="tabs" role="group" aria-label="${L('Colors')}">${btn('look-', L('Dark'), '', `aria-pressed="${st.look !== 'bright'}"`)}${btn('look-bright', L('Bright'), '', `aria-pressed="${st.look === 'bright'}"`)}</div>`;
+  function setup() { if (Store.who) look(st.look); World.build(st.built); World.people(st.met.map((id) => VILLAGER[id])); Sound.volume(st.vol); }
   async function welcome() {
     draw(top(L('First, set the sound'), false) + `<div class="ear">${ICON.ear}<span>${L('Listen to {0}', Lang.name('Orla'))}</span></div><label for="w-vol">${L('Volume')}<input type="range" id="w-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label>${matchMedia('(pointer: coarse)').matches ? `<p class="small">${L('Hear nothing? Turn off silent mode on your phone and turn its volume up.')}</p>` : ''}<div class="row">${btn('play', L('Play again'))}${btn('ok', L('I can hear every word'), 'go')}</div>`);
     $('w-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
@@ -326,9 +333,9 @@ const Game = (() => {
   }
   let ready = null;
   function boot() {
-    Lang.start(); ready = Store.init(); Store.onmerge = (o) => refill(o); Voice.init(); Progress.init();
-    World.init($('c')); World.onframe = place; setup(); World.go('title'); title();
+    Lang.start(); ready = Store.init(); Store.onmerge = (o) => refill(o); Voice.init(); Progress.init(); Walk.init();
+    World.init($('c')); World.onframe = place; setup(); let c = ''; try { c = localStorage.getItem(LOOK) || ''; } catch (e) { /* first visit */ } look(c); World.go('title'); title();
     addEventListener('resize', () => { if (Game.where === 'hub' && panel.hidden && check.hidden) hub(); else aim(); });
   }
-  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
+  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, look, looks, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
 })();

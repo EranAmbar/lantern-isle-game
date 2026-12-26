@@ -16,7 +16,7 @@ const Walk = (() => {
     st.met.forEach((id) => { if (st.faces.includes(id) && !st.keep['p:' + id]) C.plant(st, 'p:' + id, now()); });
     return C.due(st, now(), MAX);
   }
-  const ready = () => st.walk !== now() && list().length > 0;
+  const due = () => list().length;
 
   function item(key) {
     const [kind, id, q] = key.split(':');
@@ -116,7 +116,7 @@ const Walk = (() => {
     const keys = list(), n = keys.length; Game.where = 'walk'; World.go('green'); if (!n) return Game.hub();
     let v; const first = () => turn(top(L('A short walk first'), false) + owl(L('I have {0} for you from earlier days.', Lang.count(n, 'question'))) + `<p>${L('Remembering something again after a break is what makes it stay. Each time you do, the next break gets longer.')}</p><div class="stackup">${btn('owl', `${L('Walk with the owl')}<span>${L('A computer helper. It gives you a hint when you want one.')}</span>`, 'go')}${btn('person', `${L('Walk with someone next to you')}<span>${L('They read the questions and the hints. You remember.')}</span>`)}${btn('no', L('Not today'))}</div><div class="row about">${btn('why', L('Why this helps'), 'how')}</div>${mind ? `<p class="small">${L('The owl uses Claude to understand your words. Claude gets the question and what you type or say, but not your name.')}</p>` : ''}`);
     while ((v = await first()) === 'why') await Why.show('walk');
-    st.walk = now(); save(); if (v === 'no') return Game.hub();
+    st.walk = now(); save(); if (v === 'no') return Plan.show();
     const together = v === 'person', items = keys.map(item), missed = []; let alone = 0, hinted = 0, best = null;
     await live(Film.ready(items.filter((x) => x.person).map((x) => x.person)));
     for (const [i, it] of items.entries()) {
@@ -126,9 +126,9 @@ const Walk = (() => {
     }
     // What slipped away is asked once more. It changes no score.
     for (const it of mix(missed)) { const ok = together ? await withPerson(it, L('Once more')) : await choose(it, L('Once more'), it.all); await show(it, ok ? 1 : ok === null ? null : 0, together, true); }
-    const got = alone + hinted, tip = Progress.tip();
-    await turn(top(L('The end of the walk'), false) + owl(L(got === n ? 'You remembered everything. Well done.' : got * 2 >= n ? 'You remembered most of it. Good work.' : 'That was a hard one today. What slipped away comes back tomorrow.'), 'yay') + `<ul class="gains"><li><span>${L('Without a hint')}</span><b>${L('{0} of {1}', alone, n)}</b></li><li><span>${L('With a hint')}</span><b>${hinted}</b></li>${got ? `<li><span>${L('Coins earned')}</span><b>${got}</b></li>` : ''}</ul>${best && best.gap > 1 ? `<p class="yes">${L('Your longest today: “{0}”, after {1}.', best.it.person ? best.it.right : best.it.tale.title, Lang.count(best.gap, 'day'))}</p>` : ''}${together ? `<p>${L('Thank the one who helped you.')}</p>` : tip ? `<h3>${L('For today')}</h3><p><b>${tip[0]}.</b> ${tip[1]}</p>` : ''}` + btn('ok', L('Go to the island'), 'go'));
-    Game.hub();
+    const got = alone + hinted, tip = Plan.tip();
+    v = await turn(top(L('The end of the walk'), false) + owl(L(got === n ? 'You remembered everything. Well done.' : got * 2 >= n ? 'You remembered most of it. Good work.' : 'That was a hard one today. What slipped away comes back tomorrow.'), 'yay') + `<ul class="gains"><li><span>${L('Without a hint')}</span><b>${L('{0} of {1}', alone, n)}</b></li><li><span>${L('With a hint')}</span><b>${hinted}</b></li>${got ? `<li><span>${L('Coins earned')}</span><b>${got}</b></li>` : ''}</ul>${best && best.gap > 1 ? `<p class="yes">${L('Your longest today: “{0}”, after {1}.', best.it.person ? best.it.right : best.it.tale.title, Lang.count(best.gap, 'day'))}</p>` : ''}${together ? `<p>${L('Thank the one who helped you.')}</p>` : tip ? `<h3>${L('For today')}</h3><p><b>${tip[0]}.</b> ${tip[1]}</p>` : ''}` + Plan.ways());
+    return Plan.onward(v);
   }
 
   // ---------- "What stays with you", for the Progress page ----------
@@ -142,5 +142,5 @@ const Walk = (() => {
     s += `<p class="small">${any ? L('These are the last 90 days. Compare this only with yourself. It can tell more about everyday memory than how much you can hold at once.') : L('The first questions come the day after you meet someone or hear a story.')}</p>`;
     return s + (list().length ? `<div class="row">${btn('walk', L('Start today’s walk'))}</div>` : '');
   }
-  return { ready, start, view, met, told, async init() { try { const s = window.claude && window.claude.use ? await window.claude.use('sample') : null; mind = s && s.json ? s : null; } catch (e) { mind = null; } }, get mind() { return mind; } };
+  return { due, start, view, met, told, async init() { try { const s = window.claude && window.claude.use ? await window.claude.use('sample') : null; mind = s && s.json ? s : null; } catch (e) { mind = null; } }, get mind() { return mind; } };
 })();

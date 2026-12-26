@@ -1,4 +1,4 @@
-// The Progress page: the memory check-up against the baseline, practice graphs, and tips.
+// The Progress page: an overview with the player's strengths and age group, the memory check-up against the baseline, and practice graphs.
 const Progress = (() => {
   const { C, st, $, draw, tap, ask, top, btn, panel, Voice } = Game;
   const num = (x, d) => (x === null || x === undefined ? '–' : (Math.round(x * 10 ** d) / 10 ** d).toFixed(d));
@@ -10,7 +10,7 @@ const Progress = (() => {
   const WORD = { up: 'Improved', down: 'Lower', same: 'No clear change', device: 'Different device, not compared', none: 'Not measured' };
   const EXAMPLE = [[4.4, 4.1, 6, 3, 2.9], [5.1, 4.8, 9, 4, 2.5], [5.3, 5, 11, 4, 2.3], [6, 5.2, 12, 5, 2], [6.3, 5.1, 10, 4, 1.8]].map(([heard, seen, hold, faces, ans], i) => ({ date: ['2026-01-05', '2026-01-06', '2026-01-08', '2026-02-05', '2026-03-05'][i], dev: 'x', heard, seen, hold, faces, ans }));
   const mine = () => C.mine(st.sessions, Lang.code);
-  let view = 'check';
+  let view = 'over';
 
   // The number large, its unit small beside it, so both columns fit on a phone.
   const big = (t) => { const m = /^([\d.+]+) (.+)$/.exec(t); return m ? `${m[1]} <small>${m[2]}</small>` : `<small>${t}</small>`; };
@@ -18,12 +18,14 @@ const Progress = (() => {
     const v = C.verdicts(list), b = C.baseline(list), f = (fn, x) => (is(x) ? big(fn(x)) : '–');
     return `<div class="res"><div class="hd2"><span></span><span>${L('Baseline')}</span><span>${L('Now')}</span><span>${L('Result')}</span></div>` + ROWS.map(([k, n, fn]) => { const r = list.length > 3 ? v[k] : null; return `<div><span>${L(n)}</span><b>${f(fn, b[k])}</b><b>${r ? f(fn, r.now) : '–'}</b><span class="${r ? r.verdict : ''}">${r ? L(WORD[r.verdict]) : L('After your first check-up')}</span></div>`; }).join('') + '</div>';
   }
+  // The start test and the end test of a plan, side by side.
+  const table2 = (rows, word) => `<div class="res"><div class="hd2"><span></span><span>${L('Start test')}</span><span>${L('End test')}</span><span></span></div>${ROWS.filter(([k]) => rows.some((r) => r.k === k)).map(([k, n, fn]) => { const r = rows.find((x) => x.k === k); return `<div><span>${L(n)}</span><b>${big(fn(r.from))}</b><b>${is(r.now) ? big(fn(r.now)) : '–'}</b><span class="${r.side > 0 ? 'up' : ''}">${word(r)}</span></div>`; }).join('')}</div>`;
   const fine = () => `<p class="small">${L('A result says Improved or Lower only when two check-ups in a row show it. Some improvement can come from getting used to the test. Tiredness, noise or a bad night can lower a score. This is a game, not a medical test. If your memory worries you, talk to your doctor.')}</p>`;
   function checkCharts(list) {
-    const base = C.baseline(list); if (list.length < 2) return '';
+    const base = C.baseline(list), age = Game.plan().open ? null : C.ageNow(st, C.dayKey(new Date())); if (list.length < 2) return '';
     const all = ROWS.map(([k, n, show, max]) => {
       const points = list.map((s, i) => ({ label: Lang.date(s.date, true), y: s[k], hollow: i === 0 })).filter((p) => is(p.y)); if (points.length < 2) return '';
-      return Chart.html({ title: L(n), note: k === 'ans' ? L('Lower is faster') : '', points, base: base && base[k], max, show });
+      return Chart.html({ title: L(n), note: k === 'ans' ? L('Lower is faster') : '', points, base: base && base[k], max, show, band: age && (k === 'seen' || (k === 'heard' && !Lang.he)) ? [C.usual(k, age).lo, C.usual(k, age).hi, L('Most people of your age')] : null });
     }).join('');
     return `<h3>${L('Over time')}</h3><p class="small">${base ? L('The dashed line is your baseline. The hollow dot is the warm-up, which does not count. Touch a graph to read any point.') : L('The hollow dot is the warm-up, which does not count. Touch a graph to read any point.')}</p><div class="charts">${all}</div>`;
   }
@@ -34,20 +36,34 @@ const Progress = (() => {
     if (all.length < 2 || !all.some((c) => c.id === me)) return `<h3>${L('Compared with the family')}</h3><p>${L('This appears once you and someone else at home have each done two check-up sessions in the same language and turned on comparing.')}</p>`;
     return `<h3>${L('Compared with the family')}</h3><p class="small">${L('Each person’s latest check-up. Age, hearing and sleep all make a difference, so your own graph above tells you more than this one.')}</p><div class="charts">` + ROWS.slice(0, 4).map(([k, n, show, max]) => { const rows = all.filter((c) => is(c.check[lang][k])).map((c) => ({ name: c.name, me: c.id === me, value: c.check[lang][k] })).sort((a, b) => b.value - a.value); return rows.length > 1 ? `<figure class="chart"><figcaption><b>${L(n)}</b></figcaption>${Chart.people(rows, max, show)}</figure>` : ''; }).join('') + '</div>';
   }
+  // ---------- The overview: where you are strong, and where you can gain the most ----------
+  const STATE = { strong: 'Strong', near: 'Nearly at the goal', work: 'Room to grow', early: 'Just started', new: 'Not tried yet' };
+  // One row for each place, strongest first. All the goals stand on one line, so the bars can be read against it.
+  const REACH = 0.75;
+  function skills() {
+    const rows = C.KINDS.filter((k) => C.opened(st, k)).map((k) => C.skill(st.log, k)).sort((a, b) => b.part - a.part);
+    return `<div class="skills" style="--goal:${REACH * 100}%"><p class="cap" aria-hidden="true"><span class="rail"><em>${L('Goal')}</em></span></p>${rows.map((x) => `<div class="${x.state}">${Film.art(x.kind)}<p><b>${L(Game.SPOTS.find((s) => s[0] === x.kind)[2])}</b><span class="mark ${x.state === 'strong' ? 'met' : ''}">${x.state === 'strong' ? Plan.CHECK : ''}${L(STATE[x.state])}${x.trend ? ', ' + L(x.trend > 0 ? 'and going up' : 'a little lower lately') : ''}</span></p><div class="rail"><i style="width:${x.n ? Math.max(2, Math.min(100, x.part * REACH * 100)).toFixed(1) : 0}%"></i></div><small>${x.n ? L('Lately: {0}. The goal: {1}.', Plan.amount(x.kind, x.now), Plan.amount(x.kind, x.goal)) : L('The goal: {0}.', Plan.amount(x.kind, x.goal))}</small></div>`).join('')}</div>`;
+  }
+  function overView() {
+    const e = C.ends(st), any = st.log.length > 0, week = C.weekDone(st, C.dayKey(new Date()), Plan.days()), t = C.tens(st, Lang.code), sub = (x) => `<b>${L(Game.SPOTS.find((s) => s[0] === x.kind)[2])}</b>`, plan = btn('plan', L('My plan'), 'go');
+    return `<p class="warm">${e ? L('You are strongest here: {0}. You can gain the most here: {1}.', sub(e.best), sub(e.least)) : L(any ? 'Play one more place, and you will see here where you are strong and where you can gain the most.' : 'Play your first game, and your graphs begin to fill in.')}</p>
+      <p>${L('Practice days this week: {0} of {1}.', `<b>${week.done}</b>`, week.of)}</p><h3>${L('How you are doing in each game')}</h3><p class="small">${L('The average of your last four visits. The line marks the goal, and it is the same for everyone.')}</p>${skills()}<div class="row">${plan}</div>
+      <hr><h3>${L('Next to your age group')}</h3>${agePlace(mine())}`
+      + `<hr><h3>${L('Ten words')}</h3>${t.list.length > 1 ? Ten.chart(t) : `<p>${L(t.list.length ? 'You kept {0} of ten words. After your next session a graph appears here.' : 'On most practice days you see ten words at the start, and choose them from a list at the end. Your results appear here.', t.list.length ? t.list[0].kept : 0)}</p>`}<p class="small">${L('Compare this only with your own start. The words are new each time.')}</p>`;
+  }
   // ---------- A rough place in the age group. Only the two amounts can be compared; see NORM in core.js ----------
-  const AGE = { u50: 'Under 50', a50: '50 to 59', a60: '60 to 69', a70: '70 to 79', a80: '80 or over' };
-  let asking = false;
-  function range(k, title, value) {
-    const r = C.inAge(k, value, st.age), at = (x) => (Math.max(0, Math.min(1, (x - 1) / 9)) * 100).toFixed(1), n = (x) => num(x, 1);
-    return `<figure class="chart range"><figcaption><b>${L(title)}</b></figcaption><div class="scale" dir="ltr" role="img" aria-label="${L('You: {0}. Usual for your age: {1} to {2}.', n(value), n(r.lo), n(r.hi))}"><i style="left:${at(r.lo)}%;width:${(at(r.hi) - at(r.lo)).toFixed(1)}%"></i><u style="left:${at(value)}%"><span>${L('You: {0}', n(value))}</span></u>${[2, 4, 6, 8].map((x) => `<em style="left:${at(x)}%">${x}</em>`).join('')}</div><p><b>${L(r.side > 0 ? 'Above the usual range for your age' : r.side < 0 ? 'Below the usual range for your age' : 'Inside the usual range for your age')}</b><br>${L('The band shows where about 2 in 3 people of your age are: {0} to {1}.', n(r.lo), n(r.hi))} ${L('About {0} in 10 of them hold less than you.', r.below)}</p>${r.side < 0 ? `<p>${L('A tired day, noise or poor hearing can do this. If it stays low, or daily life is getting harder, show it to your doctor.')}</p>` : ''}</figure>`;
+  function against(k, title, age, start, now) {
+    const r = now === null ? null : C.inAge(k, now, age), u = C.usual(k, age), n = (x) => num(x, 1);
+    return Chart.html({ title: L(title), note: L('Items held at once'), ages: true, usual: (a) => C.usual(k, a), age, start, now, show: n }).replace('</figure>', `<p>${r ? `<b>${L(r.side > 0 ? 'Above the usual range for your age' : r.side < 0 ? 'Below the usual range for your age' : 'Inside the usual range for your age')}</b><br>` : ''}${L('Most people of your age hold {0} to {1}.', n(u.lo), n(u.hi))}${r ? ' ' + L('You hold {0}, more than about {1} in 10 of them.', n(now), r.below) : ''}</p>${r && r.side < 0 ? `<p>${L('A tired day, noise or poor hearing can do this. If it stays low, or daily life is getting harder, show it to your doctor.')}</p>` : ''}</figure>`);
   }
   function agePlace(list) {
-    const head = `<h3>${L('Your place in your age group')}</h3>`, on = AGE[st.age];
-    if (!on || asking) return head + `<p>${L('Choose your age group to see roughly where your check-up results are among people of your age.')}</p><div class="tabs ages" role="group">${Object.keys(AGE).map((a) => btn('age-' + a, L(AGE[a]), '', `aria-pressed="${st.age === a}"`)).join('')}</div><p class="small">${L('Your age group stays in your own game. It is not shown on the family board, and it is not sent to Claude.')}</p>${on ? `<div class="row">${btn('age-', L('Do not compare by age'))}</div>` : ''}`;
-    const v = { seen: C.lately(list, 'seen'), heard: Lang.he ? null : C.lately(list, 'heard') }, change = `<div class="row">${btn('age-ask', L('Change age group'))}</div>`;
-    if (!is(v.seen) && !is(v.heard)) return head + `<p>${L('Your age group: {0}. Your place appears after your second check-up, because the first one is a warm-up.', L(AGE[st.age]))}</p>` + change;
-    return head + `<p>${L('Your age group: {0}. This uses the average of your last two check-ups.', L(AGE[st.age]))}</p><div class="charts">${is(v.heard) ? range('heard', 'Amount heard', v.heard) : ''}${is(v.seen) ? range('seen', 'Amount seen', v.seen) : ''}</div>`
-      + `<p class="small">${Lang.he ? L('The amount heard is not compared, because number words are longer in Hebrew and the published results are for English.') + ' ' : ''}${L('This is a rough guide. The published results come from similar tests, not the same one, and one check-up can be off by half an item. Hold time and new faces have no published results to compare with.')} ${L('These two numbers say little about memory illness. What stays with you after a week can tell more.')} ${L('Sources: {0} and {1}.', link('https://doi.org/10.1080/09658211.2015.1076849', L('places seen')), link('https://pmc.ncbi.nlm.nih.gov/articles/PMC2978794/', L('numbers heard')))}</p>` + change;
+    const age = C.ageNow(st, C.dayKey(new Date())); if (!age) return `<p>${L('Tell the game your age, and it shows where your check-up results are among people as old as you.')}</p><div class="row">${btn('age', L('Type my age'))}</div>`;
+    const b = list.length > 2 ? C.baseline(list) : {}, get = (k) => { const v = C.lately(list, k); return is(v) ? v : null; }, from = (k) => (list.length > 3 && is(b[k]) ? b[k] : null), n = list.length, p = Game.plan();
+    const body = `<div class="charts">${Lang.he ? '' : against('heard', 'Numbers you hear', age, from('heard'), get('heard'))}${against('seen', 'Places you see', age, from('seen'), get('seen'))}</div>
+      <p class="small">${L('The shaded band is where about 2 in 3 people are at each age, and the line inside it is the middle.')} ${Lang.he ? L('The amount heard is not compared, because number words are longer in Hebrew and the published results are for English.') + ' ' : ''}${L('This is a rough guide. The published results come from similar tests, not the same one, and one check-up can be off by half an item. Hold time and new faces have no published results to compare with.')} ${L('These two numbers say little about memory illness. What stays with you after a week can tell more.')} ${L('Sources: {0} and {1}.', link('https://doi.org/10.1080/09658211.2015.1076849', L('places seen')), link('https://pmc.ncbi.nlm.nih.gov/articles/PMC2978794/', L('numbers heard')))}</p>`;
+    const head = `<p>${n < 2 ? L('You are {0}. Your own dot appears after your second check-up, because the first one is a warm-up.', age) : L('You are {0}. Your dot is the average of your last two check-ups.', age)}</p>`, foot = `<div class="row">${n < 2 && p.open ? btn('light', L('Go to the check-up')) : ''}${btn('age', L('Change my age'))}</div>`;
+    // Thinking about age just before a memory test can lower the result, so on such a day the comparison waits behind a button.
+    return n > 1 && p.open ? `<p>${L('Your next check-up is open. It is best to do it first, and to look at this afterwards.')}</p><details class="fold"><summary>${L('Show it now')}</summary>${head}${body}</details>${foot}` : head + body + foot;
   }
   const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
 
@@ -58,7 +74,7 @@ const Progress = (() => {
     if (other) s += `<p class="small">${L('Check-ups you did in the other language are kept apart. Number words are longer in Hebrew than in English, so the same memory gives a different number.')}</p>`;
     s += `<p>${p.open ? L('Your next session is ready at the Lighthouse.') : L('Your next session opens on {0}.', `<b>${Lang.date(p.next)}</b>`)}</p>`;
     s += '<div class="row">' + (p.open ? btn('light', L('Go to the Lighthouse'), 'go') : '') + (n < 4 ? btn('ex', L('See example results')) : '') + '</div>';
-    return s + '<hr>' + Walk.view() + '<hr>' + agePlace(list) + '<hr>' + checkCharts(list) + others();
+    return s + '<hr>' + Walk.view() + '<hr>' + checkCharts(list) + others();
   }
   function practiceView() {
     const log = st.log, charts = C.KINDS.map((k) => {
@@ -78,31 +94,12 @@ const Progress = (() => {
     return Math.abs(d) < 0.15 ? L('So far you remember about the same from reading and from listening.') : d > 0 ? L('So far you remember more from reading.') : L('So far you remember more from listening.');
   }
 
-  // ---------- Tips ----------
-  const TIP = {
-    baseline: ['Find your starting point', 'Do the first check-up at the Lighthouse. Then the game can tell you what is strong and what to work on.'],
-    groups: ['Break up what you hear', 'You hold more by eye than by ear. When you hear a list, say it to yourself in groups of two or three, like a phone number.'],
-    shape: ['Turn what you see into words', 'You hold more by ear than by eye. When you watch the lanterns, say the path to yourself: left, up, far right.'],
-    fade: ['Repeat before you move on', 'When you are busy, a list starts to slip after about {0} seconds. Say it once more, quietly, before you turn to something else.'],
-    faces: ['One face, one clue', 'In your last check-up you matched {0} of 8 new faces. Pick one thing in each face, such as the glasses or the hair, and tie the name to it.'],
-    listen: ['Give your ears more practice', 'You remember more from reading. Choose Listen more often at the Village Green and the Inn.'],
-    aloud: ['Read it aloud', 'You remember more from listening. When you read something important, read it aloud so that you hear it too.'],
-    picture: ['See the story', 'While you take in a story, picture each scene: who is there, what they hold, what color it is, how many there are.'],
-    orders: ['Join the two halves', 'At the Market, put the goods and the place in one picture, such as loaves of bread flying into the mill.'],
-    variety: ['Visit another place', 'You have not done “{0}” this week. Each place works a different part of memory.'],
-    often: ['Little and often', 'Three short days a week work better than one long one. Fifteen minutes is enough.'],
-    names: ['Use a new name at once', 'When you meet someone, say their name back to them, and once more when you say goodbye.'],
-    rest: ['Look after the basics', 'Sleep, quiet and good hearing all help memory. If voices are often hard to follow, have your hearing checked.'],
-  };
-  // One tip for the end of the walk: [title, text].
-  const tip = () => { const [k, v] = C.tips(st, Lang.code, C.dayKey(new Date()))[0]; return [L(TIP[k][0]), L(TIP[k][1], k === 'variety' ? L(Family.PLACE[v][0]) : v)]; };
-
   // ---------- Good to know: what helps memory, and when to see a doctor. Every claim has its source next to it ----------
   const NIA = 'https://www.nia.nih.gov/health/memory-loss-and-forgetfulness/memory-problems-forgetfulness-and-aging', PMC = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC';
   function knowView() {
     const src = (...l) => ' ' + l.map(([u, t]) => link(u, t)).join(', '), li = (b, t, s) => `<li><b>${b}</b><span>${t}${s || ''}</span></li>`, list = (l) => `<ul class="plain">${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
     return `<h3>${L('What this game can and cannot do')}</h3><p>${L('It gives you practice, and it shows you over time how your own memory is doing. It cannot detect dementia or prevent it. No game has been proven to do that.')}${src([NIA, L('US National Institute on Aging')])}</p>
-      <hr><h3>${L('Why each game helps')}</h3><p>${L('What each game practices, what studies found, and what they did not show.')}</p>${Why.list()}
+      <hr><h3>${L('Why each game helps')}</h3><p>${L('What each game practices, what studies found, and what they did not show.')}</p>${Why.list()}${Store.kind === 'claude' ? '' : `<p><a class="paper" href="studies/lantern-isle-studies-${Lang.code}.pdf" target="_blank" rel="noopener">${L('All the studies on paper (PDF)')}</a></p>`}
       <hr><h3>${L('What helps you remember')}</h3><ul class="tips free">`
       + li(L('Recall it again after a break'), L('This is why the walk asks again after a day, 3 days, a week and longer. In a study of 50 people with mild memory impairment, practice like this helped them recall more words.'), src([PMC + '5461696/', L('Study')]))
       + li(L('Do it with someone'), L('In studies of people with mild memory impairment, computer training guided by a professional did more than training alone. A person next to you is not the same as a professional, but company, fewer distractions and a hint at the right moment are part of it.'), src([PMC + '10764827/', L('35 studies together')]))
@@ -114,44 +111,22 @@ const Progress = (() => {
       + list([L('Asking the same questions again and again.'), L('Getting lost in places you know well.'), L('Trouble following recipes or directions.'), L('More and more confusion about time, people and places.'), L('Not taking care of yourself: eating badly, not washing, or acting unsafely.')])
       + `<p>${L('Some causes of memory trouble can be treated, so it is worth asking. You can take your graphs from this page with you.')}</p>`;
   }
-  let sample = null, asked = '';
-  function tipsView() {
-    const list = C.tips(st, Lang.code, C.dayKey(new Date())), a = st.advice;
-    return `<ol class="tips">${list.map(([k, v]) => `<li><b>${L(TIP[k][0])}</b><span>${L(TIP[k][1], k === 'variety' ? L(Family.PLACE[v][0]) : v)}</span></li>`).join('')}</ol><p class="small">${L('These tips are picked from your own results.')}</p>`
-      + (sample ? `<hr><h3>${L('Ask Claude about my results')}</h3><p>${L('Claude reads your scores and writes advice for you. It gets the numbers only, not your name.')}</p><p class="said advice" id="t-text" hidden></p><p class="small" id="t-when">${a ? L('Written by Claude on {0}. It can be wrong, and it is not medical advice.', Lang.date(a.date)) : ''}</p><div class="row">${btn('claude', a ? L('Ask again') : L('Ask Claude'), 'go')}</div>` : '');
-  }
-  function question() {
-    const day = C.dayKey(new Date()), list = mine(), b = C.baseline(list), v = list.length > 3 ? C.verdicts(list) : null, since = C.addDays(day, -28);
-    const keep = (s) => ({ date: s.date, heard: s.heard, seen: s.seen, hold: s.hold, faces: s.faces, answerSeconds: s.ans });
-    const facts = { today: day, checkups: list.slice(-6).map(keep), baseline: b && { heard: b.heard, seen: b.seen, hold: b.hold, faces: b.faces, answerSeconds: b.ans }, verdicts: v && Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.verdict])), practiceRightOfTotal: st.practice, staysAfterDays: Object.fromEntries(C.stays(st.kept, C.addDays(day, -90)).map((r, i) => [['1-2', '3-6', '7 or more'][i], [r.right, r.total]])), last28Days: Object.fromEntries(C.KINDS.map((k) => [k, C.daily(st.log, k).filter(([d]) => d >= since)])) };
-    return `You advise an adult aged 50 or over who plays a memory game. Write to the player in ${Lang.he ? 'Hebrew, addressing them with gender-neutral plural forms' : 'English'}.\n\nWhat the numbers mean:\n- checkups: a memory test. heard = how many spoken digits they can hold (about 2 to 9), seen = the same for places seen on a screen, hold = seconds a list survives while they do something else (0 to 20), faces = new faces matched to names (0 to 8), answerSeconds = time to start answering. The first check-up is a warm-up, the next two make the baseline. A verdict of up or down means two check-ups in a row agreed; same means no clear change.\n- practiceRightOfTotal: [right, total] for names and stories that were read, heard or spoken, for spoken orders, lantern paths (lamps, eyes only) and bell tunes (bells, ears only).\n- last28Days: best result of each day. green = percent of names right, inn = percent of story questions right, market = orders right, dock = longest lantern path, bell = longest tune, lookout = step of the shortest look they caught, 1 (one second) to 12 (0.08 seconds), higher is quicker.\n- staysAfterDays: names and story details recalled without a hint after a gap in real days, [right, total], last 90 days. This is the most telling number about everyday memory.\n\nScores:\n${JSON.stringify(facts)}\n\nWrite at most 130 words in short, plain sentences: first one thing that is going well, with its number. Then two or three practical tips, each tied to one of these numbers. Then one small goal for this week. If there is too little data to say something, say so and suggest what to play. Do not diagnose, mention illness, compare with other people or age groups, or promise that memory will improve in daily life. Plain text only: no headings, no lists with symbols, no markdown.`;
-  }
-  async function consult() {
-    const box = $('t-text'), b = document.querySelector('[data-v="claude"]'), when = $('t-when'); b.disabled = true; box.hidden = false; box.textContent = L('Claude is reading your results');
-    let t = '', bad = '';
-    try { t = (await sample(question(), { onText: (e) => { if (box.isConnected) box.textContent = e.text; } })).text.trim(); }
-    catch (e) { const c = e && e.code; if (c === 'not_granted') { sample = null; bad = L('Claude is not allowed on this page, so the tips above are all there is.'); } else bad = c === 'rate_limited' ? L('Claude is busy or your limit is used up. Try again later.') : L('Claude did not answer. Try again in a moment.'); }
-    if (t) { st.advice = { date: C.dayKey(new Date()), text: t.slice(0, 3000), lang: Lang.code }; Game.save(); }
-    if (!box.isConnected) return;
-    box.textContent = t || bad; b.disabled = !sample; b.textContent = L('Ask again'); if (t) when.textContent = L('Written by Claude on {0}. It can be wrong, and it is not medical advice.', Lang.date(st.advice.date));
-  }
-
-  async function show(to) {
+  // Right after a check-up (after), the way back to the plan stands at the top as the one large button.
+  async function show(to, after) {
     if (to) view = to; if (view !== 'example') Family.refresh();
-    for (let keep = ''; ;) {
+    const back = (look) => `<div class="row">${btn('plan', L('Back to my plan'), look)}</div>`;
+    for (;;) {
       Chart.clear();
-      const tabs = `<div class="tabs" role="group">${[['check', 'Check-up'], ['practice', 'Practice'], ['tips', 'Tips'], ['know', 'Good to know']].map(([k, n]) => `<button data-v="to-${k}" aria-pressed="${view === k}">${L(n)}</button>`).join('')}</div>`;
+      const tabs = `<div class="tabs" role="group">${[['over', 'Overview'], ['check', 'Check-up'], ['practice', 'Practice'], ['know', 'Good to know']].map(([k, n]) => `<button data-v="to-${k}" aria-pressed="${view === k}">${L(n)}</button>`).join('')}</div>`;
       if (view === 'example') draw(top(L('Example results')) + `<p class="yes">${L('These numbers are made up, to show how the page will look.')}</p>` + table(EXAMPLE) + checkCharts(EXAMPLE) + fine() + `<div class="row">${btn('to-check', L('Back to my progress'), 'go')}</div>`, 'wide');
-      else draw(top(L('Your progress')) + tabs + { check: checkView, practice: practiceView, tips: tipsView, know: knowView }[view](), 'wide');
-      Chart.mount(); if (keep) { const h = [...panel.querySelectorAll('h3')].find((x) => x.textContent === L('Your place in your age group')); if (h) h.scrollIntoView({ block: 'start' }); keep = ''; }
-      if (view === 'tips' && sample && st.advice && st.advice.lang === Lang.code) { $('t-text').hidden = false; $('t-text').textContent = st.advice.text; }
-      let { v } = await tap(); while (v === 'claude') { consult(); ({ v } = await tap()); }
+      else draw(top(L('Your progress')) + tabs + (after ? back('go') : '') + { over: overView, check: checkView, practice: practiceView, know: knowView }[view]() + (after || view === 'over' ? '' : back()), 'wide');
+      Chart.mount(); const { v } = await tap();
       if (v === 'light') { view = 'check'; return Checkup.start(); }
       if (v === 'walk') return Walk.start();
       if (v.startsWith('why-')) { await Why.show(v.slice(4)); continue; }
-      if (v.startsWith('age-')) { asking = v === 'age-ask'; if (!asking) { st.age = v.slice(4); Game.save(); } keep = '.ages'; continue; }
+      if (v === 'age') { await Start.age(); continue; } if (v === 'plan') return Plan.show();
       if (v === 'ex') view = 'example'; if (v.startsWith('to-')) view = v.slice(3);
     }
   }
-  return { show, tip, async init() { try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; } } };
+  return { show, table2 };
 })();

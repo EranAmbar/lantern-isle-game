@@ -5,14 +5,14 @@ const Levels = (() => {
   const NAMES = ['Spark', 'Firefly', 'Candle', 'Torch', 'Beacon', 'Star', 'Comet', 'Moon', 'Sunrise'], GIFT = 5;
   const title = (kind) => L(Game.SPOTS.find((s) => s[0] === kind)[1]), name = (n) => L(NAMES[Math.min(n, NAMES.length) - 1]);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const lamp = (cls, style) => `<svg class="${cls}" ${style || ''} viewBox="0 0 40 58" aria-hidden="true"><path class="cord" d="M20 0v10"/><path class="cap" d="M12 10h16v5H12zM13 46h14v4H13z"/><path class="glass" d="M10 15h20q9 15 0 31H10q-9-16 0-31z"/><path class="fire" d="M20 22q8 9 5 15-2 4-5 4t-5-4q-3-6 5-15z"/></svg>`;
+  const lamp = (cls, style) => `<u class="lamp ${cls}" ${style || ''} aria-hidden="true"></u>`;
 
   // The row of five lanterns. The last `fresh` of the lit ones light up one after the other.
   const row = (lit, fresh, of = C.STRING) => `<div class="string" role="img" aria-label="${L('{0} of {1} lanterns lit', lit, of)}">${Array.from({ length: of }, (_, i) => lamp(i < lit ? (i >= lit - fresh ? 'on new' : 'on') : '', `style="--i:${i - (lit - fresh)}"`)).join('')}</div>`;
   const toNext = (g) => L('{0} until level {1}', Lang.count(C.STRING - g.lit, 'lantern'), g.level + 1);
 
   // On the island: a small line under the name of each place.
-  const small = (kind) => { const g = C.levelOf(st.glow[kind]); return `<span class="lv"><b>${L('Level {0}', g.level)}</b><i role="img" aria-label="${L('{0} of {1} lanterns lit', g.lit, C.STRING)}">${Array.from({ length: C.STRING }, (_, i) => `<u class="${i < g.lit ? 'on' : ''}"></u>`).join('')}</i></span>`; };
+  const small = (kind) => { const g = C.levelOf(st.glow[kind]); return `<span class="lv"><b>${L('Level {0}', g.level)}</b><i role="img" aria-label="${L('{0} of {1} lanterns lit', g.lit, C.STRING)}">${Array.from({ length: C.STRING }, (_, i) => lamp(i < g.lit ? 'on' : '')).join('')}</i></span>`; };
 
   // ---------- Warm words. They fit what really happened, and a hard day is never held against anyone ----------
   const WORDS = {
@@ -40,7 +40,7 @@ const Levels = (() => {
     const g = C.shine(st, kind, score), up = g.after.level > g.before.level, text = words(kind, score, value, record, !g.from);
     if (up) st.coins += GIFT; st.shone = (st.shone || 0) + g.more;
     const shown = up ? { level: g.before.level, lit: C.STRING } : g.after, fresh = up ? C.STRING - g.before.lit : g.more;
-    const html = `<p class="warm">${text}</p><div class="glow"><p><b>${L('{0}, level {1}', title(kind), shown.level)}</b><span>${L('You lit {0}.', Lang.count(g.more, 'lantern'))} ${up ? '' : toNext(g.after)}</span></p>${row(shown.lit, fresh)}</div>`;
+    const html = `<p class="warm">${text}</p><div class="glow has">${Film.art(kind)}<p><b>${L('{0}, level {1}', title(kind), shown.level)}</b><span>${L('You lit {0}.', Lang.count(g.more, 'lantern'))} ${up ? '' : toNext(g.after)}</span></p>${row(shown.lit, fresh)}</div>`;
     return { html, up: up ? g.after : null, kind, chime() { for (let i = 0; i < fresh; i++) Sound.tone(440 + 110 * i, 0.5, 0.1, 0.5 + i * 0.35); } };
   }
 
@@ -60,7 +60,7 @@ const Levels = (() => {
   // For the Progress page: every place, its level, and the best result so far.
   function list() {
     const open = C.KINDS.filter((k) => C.opened(st, k));
-    return `<h3>${L('Your levels')}</h3><div class="levels">${open.map((k) => { const g = C.levelOf(st.glow[k]), best = st.top[k]; return `<div class="glow"><p><b>${title(k)}</b><span>${L('Level {0}: {1}', g.level, name(g.level))}${best ? `<br>${L('Personal best: {0}', Family.PLACE[k][1](best))}` : ''}</span></p>${row(g.lit, 0)}<p class="small">${toNext(g)}</p></div>`; }).join('')}</div><p class="small">${L('Each visit lights one to three lanterns: one for taking part, and more when you remember more. Five lanterns make a level. A level is never lost.')}</p>`;
+    return `<h3>${L('Your levels')}</h3><div class="levels">${open.map((k) => { const g = C.levelOf(st.glow[k]), best = st.top[k]; return `<div class="glow has">${Film.art(k)}<p><b>${title(k)}</b><span>${L('Level {0}: {1}', g.level, name(g.level))}${best ? `<br>${L('Personal best: {0}', Family.PLACE[k][1](best))}` : ''}</span></p>${row(g.lit, 0)}<p class="small">${toNext(g)}</p></div>`; }).join('')}</div><p class="small">${L('Each visit lights one to three lanterns: one for taking part, and more when you remember more. Five lanterns make a level. A level is never lost.')}</p>`;
   }
-  return { add, cheer, small, list, row, rise, NAMES };
+  return { add, cheer, small, list, row, rise, lamp, NAMES };
 })();

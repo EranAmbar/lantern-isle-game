@@ -192,7 +192,7 @@
     library() { const g = house(3, 1.9, 2.2, '#d7c3e6', '#5b4b9a'); for (const x of [-1.2, -0.7, 0.7, 1.2]) g.add(cyl(0.1, 0.12, 1.8, '#fff6e6', x, 0, 1.4, 8)); g.add(box(3.2, 0.2, 0.8, '#fff6e6', 0, 1.8, 1.25)); return g; },
     lookout() { const g = group(cyl(0.55, 0.7, 3, '#a8703f', 0, 0, 0, 8), cyl(1.25, 1.1, 0.25, '#b98147', 0, 3, 0, 10), mesh(new T.ConeGeometry(1.35, 1, 10), '#3c8d5a', 0, 5, 0)); for (let i = 0; i < 5; i++) g.add(cyl(0.05, 0.05, 1.3, '#7a5132', Math.cos(i * 1.257) * 1, 3.2, Math.sin(i * 1.257) * 1, 5)); const t = cyl(0.1, 0.17, 0.9, '#f2b33d', 0.6, 3.6, 0, 8); t.rotation.z = -1.3; g.add(t); return g; },
     workshop() { const g = house(2.6, 1.5, 2, '#c9a27a', '#4b5fa8', { chimney: 1 }), w = mesh(new T.TorusGeometry(0.6, 0.12, 6, 14), '#8a5a34', 1.7, 0.7, 0.8); g.add(w, box(1, 0.5, 0.6, '#b98147', -1.9, 0, 0.6)); return g; },
-    orchard() { const g = group(lawn(2.1, '#97cf70')); [[-1.2, -0.6], [0.2, -1], [1.3, 0], [-0.6, 0.8], [0.8, 1.1]].forEach(([x, z]) => { const t = tree(0.95, '#68b357'); for (let i = 0; i < 5; i++) t.add(ball(0.12, '#e8453b', Math.cos(i * 1.3) * 0.7, 1.1 + (i % 3) * 0.3, Math.sin(i * 1.3) * 0.7, 0)); t.position.set(x, 0, z); g.add(t); }); return g; },
+    orchard() { const g = group(lawn(2.1, '#97cf70')); [[-1.2, -0.6], [0.2, -1], [1.3, 0], [-0.6, 0.8], [0.8, 1.1]].forEach(([x, z]) => { const t = tree(0.95, '#68b357'); for (let i = 0; i < 5; i++) t.add(ball(0.12, '#e8453b', Math.cos(i * 1.3) * 0.47, 1.1 + (i % 3) * 0.3, Math.sin(i * 1.3) * 0.47, 0)); t.position.set(x, 0, z); g.add(t); }); return g; },
     guest() { const g = house(2.2, 1.6, 1.9, '#ffd9c7', '#a63d6b', { chimney: 1 }), h = house(1.7, 1.4, 1.6, '#cfe8df', '#c8503c'); h.position.set(-2.2, 0, 0.4); g.add(h); return g; },
     clock() {
       const g = group(box(1.5, 4.4, 1.5, '#f7ead0', 0, 0, 0), box(1.8, 0.2, 1.8, '#b98147', 0, 4.4, 0), mesh(new T.ConeGeometry(1.35, 1.9, 4), '#2b7f8e', 0, 5.55, 0)); g.children[2].rotation.y = Math.PI / 4;
@@ -457,7 +457,7 @@
     setPose(calm);
   }
 
-  let last = 0, slow = 0, step = 0;
+  let last = 0, slow = 0, step = 0, rest = false, skip = 0;
   // Older computers: if frames stay slow for a few seconds, first draw fewer pixels, then drop shadows.
   function ease(dt) {
     slow = Math.max(0, slow + (dt > 0.042 ? dt : -dt * 2)); if (slow < 3 || step > 2) return; slow = 0; step++;
@@ -466,7 +466,9 @@
   function tick(ms) {
     requestAnimationFrame(tick);
     if (hidden || document.hidden) { last = ms; return; }
-    const dt = Math.min(0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms; ease(dt);
+    // Behind a page that covers nearly everything, one picture in three is enough. The page itself then moves smoothly on slower phones.
+    if (rest && ++skip % 3) return;
+    const dt = Math.min(rest ? 0.15 : 0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms; if (!rest) ease(dt);
     if (Math.abs(shift - shiftTo) + Math.abs(lift - liftTo) > 0.3) { const e = 1 - Math.exp(-dt * 5); shift += (shiftTo - shift) * e; lift += (liftTo - lift) * e; cam.setViewOffset(W, H, shift, lift, W, H); }
     const k = calm ? 1 : 1 - Math.exp(-dt * 2.6);
     at.p.lerp(to.p, k); at.l.lerp(to.l, k); cam.position.copy(at.p); cam.lookAt(at.l);
@@ -535,7 +537,7 @@
     part: '', partAt(k) { if (!ok || !bust.visible) return null; const v = V(...PARTS[k]); bust.userData.turn.updateWorldMatrix(true, false); return project(v.applyMatrix4(bust.userData.turn.matrixWorld)); },
     // Slides the picture so its subject stays in the part of the screen that no panel covers.
     shift(px, py) { shiftTo = px; liftTo = py || 0; if (calm || view === 'dock' || view === 'title') { shift = shiftTo; lift = liftTo; } if (ren) resize(); },
-    time(t) { dayTo = t; }, sleep(on) { hidden = on; },
+    time(t) { dayTo = t; }, sleep(on) { hidden = on; }, rest(on) { rest = on; },
     lamp(i, on) { if (lampObjs[i]) lampObjs[i].to = on ? 1 : 0; },
     // Screen position of each lantern in the dock view, worked out without waiting for the camera to arrive.
     lampAt(i) {

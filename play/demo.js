@@ -101,7 +101,8 @@ const Demo = (() => {
   async function list() {
     for (;;) {
       const open = Game.SPOTS.filter(([k]) => Game.C.opened(st, k));
-      const v = await ask(top(L('How to play')) + `<p>${L('Choose a place to see a short demo.')}</p><div class="stackup">${open.map(([k, n, sub]) => btn(k, `${L(n)}<span>${L(sub)}</span>`)).join('')}</div>`);
+      const v = await ask(top(L('How to play')) + `<p>${L('Choose a place to see a short demo.')}</p><div class="stackup">${btn('tour', `${L('A look around the island')}<span>${L('What each button is for')}</span>`)}${open.map(([k, n, sub]) => btn(k, `${L(n)}<span>${L(sub)}</span>`)).join('')}</div>`);
+      if (v === 'tour') { st.toured = 0; save(); return Game.hub(); }
       await show(v);
     }
   }

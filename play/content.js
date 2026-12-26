@@ -76,6 +76,21 @@
   };
 
   // A reminder for each villager and each tale, used as a first hint. It never holds the name or the answer to a question.
+  // For the ten words of each session: twelve groups of twelve everyday words, in the same order in both languages.
+  const WORDS = [
+    ['apple', 'grape', 'lemon', 'cherry', 'peach', 'melon', 'plum', 'fig', 'pear', 'banana', 'orange', 'mango'],
+    ['hammer', 'saw', 'nail', 'ladder', 'drill', 'shovel', 'rake', 'pliers', 'wrench', 'bucket', 'chisel', 'screw'],
+    ['shirt', 'scarf', 'glove', 'boot', 'coat', 'belt', 'sock', 'hat', 'dress', 'sweater', 'tie', 'sandal'],
+    ['horse', 'goat', 'camel', 'fox', 'bear', 'sheep', 'wolf', 'donkey', 'tiger', 'mouse', 'deer', 'turtle'],
+    ['chair', 'table', 'bed', 'shelf', 'sofa', 'desk', 'mirror', 'carpet', 'drawer', 'pillow', 'curtain', 'stool'],
+    ['fork', 'spoon', 'kettle', 'plate', 'pot', 'cup', 'oven', 'knife', 'bowl', 'tray', 'jar', 'pan'],
+    ['piano', 'guitar', 'drum', 'violin', 'flute', 'trumpet', 'harp', 'cello', 'organ', 'banjo', 'accordion', 'clarinet'],
+    ['rain', 'snow', 'storm', 'cloud', 'wind', 'fog', 'frost', 'rainbow', 'thunder', 'hail', 'lightning', 'breeze'],
+    ['nose', 'knee', 'elbow', 'ear', 'thumb', 'chin', 'shoulder', 'heel', 'neck', 'wrist', 'tooth', 'eyebrow'],
+    ['train', 'bus', 'bicycle', 'truck', 'taxi', 'tractor', 'ferry', 'plane', 'tram', 'canoe', 'motorcycle', 'van'],
+    ['rose', 'tulip', 'daisy', 'grass', 'fern', 'cactus', 'lily', 'sunflower', 'moss', 'clover', 'orchid', 'poppy'],
+    ['bank', 'museum', 'hospital', 'library', 'bakery', 'station', 'theater', 'garage', 'hotel', 'pharmacy', 'stadium', 'castle'],
+  ];
   const CLUES = {
     Orla: 'She opened a sack of wheat, and it was not wheat.', Bram: 'He takes his cart to the market.', Tilda: 'She teaches the children.', Otis: 'He loves to bake cakes.',
     Maeve: 'She helps people find what they have lost.', Hugo: 'He painted his front door a color he did not plan.', Pearl: 'She looks after the library.', Silas: 'He keeps watch at night.',
@@ -91,7 +106,7 @@
   const LIVING = ['Oak tree', 'Rabbit', 'Tulip', 'Salmon', 'Beetle', 'Horse', 'Fern', 'Sparrow', 'Mushroom', 'Goat', 'Clover', 'Whale', 'Bee', 'Rose', 'Otter', 'Moss'];
   const NOT_LIVING = ['Spoon', 'Ladder', 'Window', 'Hammer', 'Teapot', 'Bicycle', 'Button', 'Bridge', 'Pillow', 'Anchor', 'Mirror', 'Candle', 'Coin', 'Carpet', 'Bucket', 'Violin'];
 
-  const Content = { VILLAGERS, CHECK_NAMES, TALES, FACTS, CLUES, LIVING, NOT_LIVING };
+  const Content = { VILLAGERS, CHECK_NAMES, TALES, FACTS, CLUES, WORDS, LIVING, NOT_LIVING };
   root.Content = Content;
   if (typeof module !== 'undefined' && module.exports) module.exports = Content;
 })(typeof window !== 'undefined' ? window : globalThis);

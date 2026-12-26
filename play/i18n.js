@@ -2,8 +2,8 @@
 const Lang = (() => {
   const KEY = 'lantern-isle-lang', root = document.documentElement;
   const SAYS = {
-    en: { order: ['order', 'orders'], lantern: ['lantern', 'lanterns'], bell: ['bell', 'bells'], building: ['building', 'buildings'], note: ['new note', 'new notes'], point: ['point', 'points'], coin: ['coin', 'coins'], day: ['day', 'days'], question: ['question', 'questions'] },
-    he: { order: ['הזמנה אחת', 'שתי הזמנות', 'הזמנות'], lantern: ['פנס אחד', 'שני פנסים', 'פנסים'], bell: ['פעמון אחד', 'שני פעמונים', 'פעמונים'], building: ['בניין אחד', 'שני בניינים', 'בניינים'], note: ['פתק חדש אחד', 'שני פתקים חדשים', 'פתקים חדשים'], point: ['נקודה אחת', 'שתי נקודות', 'נקודות'], coin: ['מטבע אחד', 'שני מטבעות', 'מטבעות'], day: ['יום אחד', 'יומיים', 'ימים'], question: ['שאלה אחת', 'שתי שאלות', 'שאלות'] },
+    en: { order: ['order', 'orders'], lantern: ['lantern', 'lanterns'], bell: ['bell', 'bells'], building: ['building', 'buildings'], note: ['new note', 'new notes'], point: ['point', 'points'], coin: ['coin', 'coins'], day: ['day', 'days'], question: ['question', 'questions'], word: ['word', 'words'] },
+    he: { order: ['הזמנה אחת', 'שתי הזמנות', 'הזמנות'], lantern: ['פנס אחד', 'שני פנסים', 'פנסים'], bell: ['פעמון אחד', 'שני פעמונים', 'פעמונים'], building: ['בניין אחד', 'שני בניינים', 'בניינים'], note: ['פתק חדש אחד', 'שני פתקים חדשים', 'פתקים חדשים'], point: ['נקודה אחת', 'שתי נקודות', 'נקודות'], coin: ['מטבע אחד', 'שני מטבעות', 'מטבעות'], day: ['יום אחד', 'יומיים', 'ימים'], question: ['שאלה אחת', 'שתי שאלות', 'שאלות'], word: ['מילה אחת', 'שתי מילים', 'מילים'] },
   };
   const WOMEN = new Set(Content.VILLAGERS.filter((v) => v.v === 'f').map((v) => ContentHe.NAMES[v.id]));
   const X = {
@@ -35,6 +35,10 @@ const Lang = (() => {
     get voice() { return X.he ? VOICE_HE : VOICE; },
     sound: (n) => 'audio/' + (X.he ? 'he/' : '') + n + '.mp3',
     date(key, short) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: short ? 'short' : 'long', day: 'numeric' }); },
+    // "Monday, December 28", the name of a day of the week (0 is Sunday), and "Monday, Wednesday, and Friday".
+    full(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' }); },
+    dow: (d) => new Date(2023, 0, 1 + d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { weekday: 'long' }),
+    list: (l) => new Intl.ListFormat(X.he ? 'he' : 'en-US', { type: 'conjunction' }).format(l),
     month(key) { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: 'short' }); },
     number: (n) => Math.round(n).toLocaleString('en-US'),
   };

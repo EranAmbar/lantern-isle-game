@@ -271,11 +271,15 @@
   const AGES = { u50: 42, a50: 55, a60: 65, a70: 75, a80: 82 };
   const NORM = { heard: { mean: 6.59, at: 45.4, slope: -0.009, sd: 1.03 }, seen: { mean: 5.6, at: 41.1, slope: -0.0235, sd: 0.94 } };
   const share = (z) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), p = Math.exp((-z * z) / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
-  // `lo` to `hi` is where about two in three people of that age are. `below` is how many in ten hold fewer.
+  // `lo` to `hi` is where about two in three people of that age are. The studies tested ages 18 to 82, so past 90 nothing changes.
+  function usual(kind, age) { const n = NORM[kind], mid = n.mean + n.slope * (Math.max(18, Math.min(90, age)) - n.at); return { mid, lo: mid - n.sd, hi: mid + n.sd }; }
+  // `below` is how many in ten hold fewer. The age is a number, or one of the groups that earlier versions asked for.
   function inAge(kind, value, age) {
-    const n = NORM[kind], mid = n.mean + n.slope * (AGES[age] - n.at), z = (value - mid) / n.sd;
-    return { mid, lo: mid - n.sd, hi: mid + n.sd, side: z < -1 ? -1 : z > 1 ? 1 : 0, below: Math.max(1, Math.min(9, Math.round(share(z) * 10))) };
+    const u = usual(kind, AGES[age] || age), z = (value - u.mid) / NORM[kind].sd;
+    return Object.assign(u, { side: z < -1 ? -1 : z > 1 ? 1 : 0, below: Math.max(1, Math.min(9, Math.round(share(z) * 10))) });
   }
+  // The player's age today. It is kept as it was typed, with the day, so it grows by itself.
+  const ageNow = (st, today) => (st.years ? st.years + Math.floor(Math.max(0, daysFrom(st.yearsOn || today, today)) / 365.25) : AGES[st.age] || null);
   // The average of the last two check-ups, because one alone can be off by half an item. The warm-up never counts.
   function lately(list, k) { const v = list.slice(1).map((s) => s[k]).filter(ok).slice(-2); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
 
@@ -361,6 +365,8 @@
     out.keep = Object.assign({}, y.keep, x.keep); Object.entries(y.keep || {}).forEach(([k, v]) => { if (v[1] > out.keep[k][1]) out.keep[k] = v; });
     out.kept = join(x.kept || [], y.kept || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
     out.tellings = join(x.tellings || [], y.tellings || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+    out.tens = join(x.tens || [], y.tens || [], (e) => e[0] + e[1]).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+    out.plans = join(x.plans || [], y.plans || [], (e) => e.on).sort((p, q) => (p.on < q.on ? -1 : p.on > q.on ? 1 : 0));
     out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.faces = [...new Set([...(x.faces || []), ...(y.faces || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
     return out;
   }
@@ -406,6 +412,127 @@
     return out.slice(0, 3);
   }
 
+  // ---------- How each place is going, measured against one goal for everyone ----------
+  // The goals are the game's own, not taken from studies: names and stories in percent, orders, lanterns and bells in how many, looks in steps of LOOKS.
+  const GOALS = { green: 75, inn: 75, market: 4, dock: 5, bell: 5, lookout: 7 }, MOVE = { green: 12, inn: 12, market: 0.75, dock: 0.75, bell: 0.75, lookout: 1.5 };
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  // `now` is the average of the last four visits, `was` that of the four before them.
+  function skill(log, kind) {
+    const v = log.filter((e) => e[1] === kind).map((e) => e[3]), goal = GOALS[kind]; if (!v.length) return { kind, goal, n: 0, state: 'new', now: 0, part: 0, trend: 0 };
+    const now = mean(v.slice(-4)), old = v.slice(-8, -4), was = old.length > 1 ? mean(old) : null, part = now / goal;
+    return { kind, goal, n: v.length, now, was, part, state: v.length < 2 ? 'early' : part >= 1 ? 'strong' : part >= 0.7 ? 'near' : 'work', trend: was === null || Math.abs(now - was) < MOVE[kind] ? 0 : Math.sign(now - was) };
+  }
+
+  // ---------- The plan: which days, which places, and why. Worked out from the results up to yesterday, so today's list stays put ----------
+  const dow = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+  // The days this week on which the player did something.
+  const active = (st, from, to) => new Set([...(st.log || []).map((e) => e[0]), ...(st.sessions || []).map((s) => s.date)].filter((d) => d >= from && d <= to));
+  // st.plans holds every plan the player made; the last one counts. { on, to: first and last day, want: the places behind the chosen goals, days }
+  const lastPlan = (st) => (st.plans || [])[(st.plans || []).length - 1] || null;
+  const planOn = (st, today) => { const p = lastPlan(st); return p && p.on <= today && today <= p.to ? p : null; };
+  // A plan counts its own weeks, from the day it began. Without one, a week starts on Sunday.
+  const weekFrom = (st, today) => { const p = planOn(st, today); return p ? addDays(p.on, 7 * Math.floor(daysFrom(p.on, today) / 7)) : weekOf(today); };
+  // How much each place is needed, and the reason that is shown to the player.
+  function needs(st, lang, today) {
+    const log = st.log.filter((e) => e[0] < today), s = mine(st.sessions, lang).filter((x) => x.date < today).pop(), out = {}, last = {}; log.forEach(([d, k]) => { last[k] = d; });
+    KINDS.forEach((k) => {
+      const x = skill(log, k), away = last[k] ? daysFrom(last[k], today) : null;
+      out[k] = Object.assign(x, { last: last[k] || null, weight: { new: 3, early: 2.5, work: 3, near: 2, strong: 1 }[x.state], why: away > 7 && x.state !== 'work' ? ['away', away] : [x.state] });
+    });
+    // A weak spot in the last check-up calls for the place that practices it.
+    const more = (k, ...why) => { out[k].weight++; if (['early', 'near', 'strong'].includes(out[k].why[0])) out[k].why = why; };
+    if (s) {
+      if (ok(s.faces) && s.faces <= 4) more('green', 'faces', s.faces);
+      if (ok(s.hold) && s.hold < 10) more('market', 'hold', Math.max(2, Math.round(s.hold)));
+      if (ok(s.heard) && ok(s.seen) && s.seen - s.heard >= 1) more('bell', 'ear');
+      if (ok(s.heard) && ok(s.seen) && s.heard - s.seen >= 1) more('dock', 'eye');
+    }
+    // What the player chose comes first.
+    const plan = planOn(st, today); if (plan) plan.want.forEach((k) => { if (out[k]) { out[k].weight += 2; out[k].chosen = true; } });
+    return out;
+  }
+  // Two places for the ears and two for the eyes: one day should have some of each.
+  const PAIR = { market: 'bell', bell: 'market', dock: 'lookout', lookout: 'dock' }, VISITS = 3;
+  // The next `n` days, today first. `days` are the practice days, 0 for Sunday. `rest` marks a day without practice.
+  function ahead(st, lang, today, days, n) {
+    const need = needs(st, lang, today), open = KINDS.filter((k) => opened(st, k)), before = addDays(today, -1), start = weekFrom(st, today), last = {}, out = [];
+    KINDS.forEach((k) => { if (need[k].last) last[k] = need[k].last; });
+    const held = mine(st.sessions, lang).filter((s) => s.date < today).map((s) => ({ date: s.date })), did = [...new Set((st.innOn === today ? ['inn'] : []).concat(st.log.filter((e) => e[0] === today).map((e) => e[1])))].filter((k) => KINDS.includes(k));
+    // Practice days of this week that went by without a visit: another day can stand in for them.
+    const owed = Array.from({ length: Math.max(0, daysFrom(start, today)) }, (_, i) => addDays(start, i)).filter((d) => days.includes(dow(d))).length - active(st, start, before).size;
+    const fresh = !st.log.some((e) => e[0] < today) && !st.sessions.some((s) => s.date < today);
+    for (let i = 0; i < n; i++) {
+      const day = addDays(today, i), rest = !days.includes(dow(day)) && !(i === 0 && (fresh || owed > 0)), due = schedule(held, day), light = due.open && !(i === 0 && st.putoff === today), picks = i ? [] : did.slice(), size = Math.max(picks.length, light ? 1 : VISITS);
+      const worth = (k) => need[k].weight * (last[k] ? Math.min(14, daysFrom(last[k], day)) : 14) * (picks.includes(PAIR[k]) ? 0.6 : 1);
+      // Nobody can ask for anything before the villagers have been met.
+      if (!i && !need.green.last && !picks.includes('green')) picks.push('green');
+      while (picks.length < Math.min(size, open.length)) picks.push(open.filter((k) => !picks.includes(k)).sort((a, b) => worth(b) - worth(a) || open.indexOf(a) - open.indexOf(b))[0]);
+      // The story comes early, so that it has to last until the evening. Then whatever is needed most, while the mind is fresh.
+      const rank = (k) => (did.includes(k) && !i ? 100 - did.indexOf(k) : k === 'green' && !need.green.last && !i ? 50 : k === 'inn' ? 40 : need[k].weight), kinds = picks.sort((a, b) => rank(b) - rank(a));
+      out.push({ day, rest, light, n: due.n, first: due.n === 1, kinds });
+      if (!rest || (!i && did.length)) { kinds.forEach((k) => { last[k] = day; }); if (light) held.push({ date: day }); }
+    }
+    return { days: out, need, did };
+  }
+  // This week so far: days with practice, out of the days planned.
+  const weekDone = (st, today, days) => ({ done: active(st, weekFrom(st, today), today).size, of: days.length });
+  // The check-ups to come if the player keeps to these days: [{ day, n }], where 1 to 3 are the baseline.
+  function checks(st, lang, from, days, until) {
+    const held = mine(st.sessions, lang).map((s) => ({ date: s.date })), out = [];
+    for (let d = from; d <= until; d = addDays(d, 1)) { if (d !== from && !days.includes(dow(d))) continue; const x = schedule(held, d); if (x.open) { held.push({ date: d }); out.push({ day: d, n: x.n }); } }
+    return out;
+  }
+  // A plan runs for about 1, 2 or 3 months and ends on the day of a check-up, so the end shows what has changed.
+  const planEnd = (st, lang, on, months, days) => checks(st, lang, on, days, addDays(on, 28 * months + 70)).find((x) => x.n > 3 && x.day >= addDays(on, 28 * months - 3)).day;
+  // The whole plan as a timeline: each week with its days and check-ups, and each goal from where it began to where it should get.
+  const LIMIT = { green: 100, inn: 100, market: 7, dock: 9, bell: 9, lookout: 12 };
+  function course(st, lang, today, p) {
+    const n = Math.floor(daysFrom(p.on, p.to) / 7) + 1, past = mine(st.sessions, lang).filter((s) => s.date >= p.on && s.date <= p.to).map((s) => s.date), next = today <= p.to ? checks(st, lang, today, p.days, p.to).map((x) => x.day) : [];
+    const weeks = Array.from({ length: n }, (_, i) => {
+      const from = addDays(p.on, 7 * i), end = addDays(from, 6), to = end > p.to ? p.to : end, inside = (d) => d >= from && d <= to; let of = 0; for (let d = from; d <= to; d = addDays(d, 1)) of += p.days.includes(dow(d));
+      return { from, to, of: Math.max(1, of), done: active(st, from, to).size, light: past.some(inside) || next.some(inside), lit: past.some(inside), now: inside(today), over: to < today };
+    });
+    const goals = p.want.map((kind) => {
+      const all = st.log.filter((e) => e[1] === kind), old = all.filter((e) => e[0] < p.on).map((e) => e[3]).slice(-4), own = all.filter((e) => e[0] >= p.on && e[0] <= p.to).map((e) => e[3]), from = old.length ? mean(old) : own.length ? mean(own.slice(0, 2)) : null;
+      const now = own.length ? mean(own.slice(-4)) : from, target = from === null || from < GOALS[kind] ? GOALS[kind] : Math.min(LIMIT[kind], from + MOVE[kind]);
+      return { kind, from, now, target, visits: own.length, part: now === null ? 0 : now >= target ? 1 : Math.max(0, (now - from) / (target - from)), reached: own.length > 1 && now >= target };
+    });
+    return { weeks, goals, week: weeks.findIndex((w) => w.now), done: weeks.reduce((a, w) => a + Math.min(w.done, w.of), 0), of: weeks.reduce((a, w) => a + w.of, 0) };
+  }
+  // The start test and the end test of a plan. The start is the average of the two check-ups before it, or of the baseline if the plan began with it.
+  // The end is the first check-up in the plan's last week or after it. A change counts only if it is larger than the ups and downs of a test.
+  function tests(st, lang, p) {
+    const list = mine(st.sessions, lang), old = list.filter((s, i) => s.date < p.on || (i > 2 && s.date === p.on)), first = old.length > 2 ? old.slice(1).slice(-2) : list.slice(1, 3), end = list.slice(3).find((s) => s.date > p.on && s.date >= addDays(p.to, -6)) || null, ready = list.length > 2;
+    const rows = Object.keys(MEASURES).map((k) => {
+      const v = first.filter((s) => k !== 'ans' || !end || s.dev === end.dev).map((s) => s[k]).filter(ok), from = ready && v.length ? mean(v) : null, now = end && ok(end[k]) ? end[k] : null, d = from !== null && now !== null ? (now - from) * MEASURES[k].better : null;
+      return { k, from, now, side: d === null ? null : Math.abs(d) + 1e-9 < MEASURES[k].step(from) ? 0 : Math.sign(d) };
+    });
+    return { ready, end, rows };
+  }
+
+  // ---------- Ten words: shown when a session starts and asked for when it ends ----------
+  // A word is a number: its group times 100, plus its place in the group. Ten to remember, two from each of five groups, hide among
+  // twenty others from the same groups. `old` are the words of earlier sessions, oldest first: groups and words used lately wait their turn.
+  function tenWords(sizes, old, r) {
+    const when = (id) => old.lastIndexOf(id), lately = (c) => Math.max(-1, ...sizes[c].map((i) => when(c * 100 + i)));
+    const groups = shuffle(sizes.map((_, c) => c), r).sort((a, b) => lately(a) - lately(b)).slice(0, 5), words = [], all = [];
+    const two = groups.map((c) => shuffle(sizes[c], r).map((i) => c * 100 + i).sort((a, b) => when(a) - when(b)));
+    two.forEach((l) => all.push(...l.slice(0, 6))); [0, 1].forEach((n) => shuffle(two, r).forEach((l) => words.push(l[n]))); return { words, all };
+  }
+  // What counts: the words found, less any that were never on the list, so that guessing gains nothing.
+  const tenScore = (words, picked) => { const hits = picked.filter((x) => words.includes(x)).length, wrong = picked.length - hits; return { hits, wrong, kept: Math.max(0, hits - wrong) }; };
+  // Every session so far in this language, and the player's own start: the average of the first three.
+  function tens(st, lang) {
+    const list = (st.tens || []).filter((e) => e[1] === lang).map(([day, , guess, hits, wrong]) => ({ day, guess, hits, wrong, kept: Math.max(0, hits - wrong) })), k = list.map((x) => x.kept);
+    return { list, start: k.length > 2 ? mean(k.slice(0, 3)) : null, now: k.length > 5 ? mean(k.slice(-3)) : null };
+  }
+
+  // The strongest place and the one with the most to gain, once there are two or more to compare.
+  function ends(st) {
+    const l = KINDS.filter((k) => opened(st, k)).map((k) => skill(st.log, k)).filter((x) => x.n > 1).sort((a, b) => b.part - a.part);
+    return l.length > 1 ? { best: l[0], least: l[l.length - 1] } : null;
+  }
+
   const PRE = 'ISLE1.';
   const pack = (o) => PRE + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
   function unpack(s) {
@@ -446,7 +573,7 @@
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
     schedule, baseline, verdicts, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
-    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, inAge, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, calendar, googleLink };
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, usual, inAge, ageNow, GOALS, skill, needs, ahead, weekDone, ends, lastPlan, planOn, planEnd, checks, course, tests, tenWords, tenScore, tens, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, calendar, googleLink };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

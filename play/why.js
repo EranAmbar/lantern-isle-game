@@ -60,6 +60,15 @@ const Why = (() => {
       ],
       mind: L('It is not a medical test. Noise, a bad night or a busy day can lower a result, so look at several check-ups together. If your memory worries you, talk to your doctor.'),
     }),
+    plan: () => ({
+      does: L('You choose what you want to get better at, practice on set days, and see how far you have come. A test at the start and one at the end show what has changed.'),
+      studies: [
+        [L('Three days a week'), L('In 52 studies with 4,885 healthy people aged 60 and over, computer training helped a little. Training more than three times a week did not help. Training in a group helped, and training alone at home did not, so ask someone to join you when you can.'), [DOI + '10.1371/journal.pmed.1001756', L('{0} and others, {1}', 'Lampit', 2014)]],
+        [L('Seeing how far you have come'), L('138 studies with nearly 20,000 people found that those who kept track of their progress reached their goals more often. It helped more when the progress was written down. None of these studies tested this game.'), [DOI + '10.1037/bul0000025', L('{0} and others, {1}', 'Harkin', 2016)]],
+        [L('Testing yourself'), L('Older adults who practiced testing themselves at home got better at learning new things, even those who had tested themselves before. This is the idea behind the ten words at the start and the end of a session.'), [DOI + '10.1159/000266030', L('{0} and others, {1}', 'Bailey', 2010)]],
+      ],
+      mind: L('A goal helps you keep going. It does not improve memory by itself. The goals and the ten words were made for this game, and no study has tested them, so compare your results only with your own start.'),
+    }),
     walk: () => ({
       does: L('You bring back names and stories after a day, 3 days, a week and longer.'),
       studies: [
@@ -70,12 +79,12 @@ const Why = (() => {
     }),
   };
   const link = ([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
-  const NAMES = () => Game.SPOTS.map(([k, n, sub]) => [k, L(n), L(sub)]).concat([['walk', L('The daily walk'), L('Names and stories from earlier days')]]);
+  const NAMES = () => Game.SPOTS.map(([k, n, sub]) => [k, L(n), L(sub)]).concat([['walk', L('The daily walk'), L('Names and stories from earlier days')], ['plan', L('My plan'), L('Goals, practice days and ten words')]]);
   async function show(kind) {
     const p = PAGES[kind](), name = NAMES().find(([k]) => k === kind)[1];
     await ask(top(L('Why this helps')) + `<p><b>${name}</b></p><h3>${L(kind === 'light' ? 'What you do here' : 'What you practice')}</h3><p>${p.does}</p><h3>${L('What studies found')}</h3><ul class="tips free">${p.studies.map(([b, t, ...s]) => `<li><b>${b}</b><span>${t} ${s.map(link).join(', ')}</span></li>`).join('')}</ul><h3>${L('Keep in mind')}</h3><p>${p.mind}</p>` + btn('back', L('Back'), 'go'), 'wide');
   }
   // The buttons for all the pages, for the "Good to know" page.
   const list = () => `<div class="stackup">${NAMES().map(([k, n, sub]) => btn('why-' + k, `${n}<span>${sub}</span>`)).join('')}</div>`;
-  return { show, list, KINDS: Object.keys(PAGES) };
+  return { show, list, PAGES, KINDS: Object.keys(PAGES) };
 })();

@@ -7,9 +7,9 @@ const Remind = (() => {
   const inside = () => Store.kind === 'claude';
   const home = () => (inside() ? '' : location.origin + location.pathname);
   const now = () => new Date(), clock = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  // Three days a week: not on Shabbat in Hebrew.
-  const DAYS = () => ({ all: null, three: Lang.he ? [0, 2, 4] : [1, 3, 5] });
-  const plan = () => { const [time, days] = (st.remind || '09:00 all').split(' '); return { time, days: days === 'three' ? 'three' : 'all' }; };
+  // "three" was three fixed days in earlier versions. Now it stands for the practice days of the player's plan.
+  const DAYS = () => ({ all: null, three: Plan.days() });
+  const plan = () => { const [time, days] = (st.remind || (C.lastPlan(st) ? '09:00 three' : '09:00 all')).split(' '); return { time, days: days === 'three' ? 'three' : 'all' }; };
 
   // The two ways to add an event, the likelier one first.
   function links(e) {
@@ -18,14 +18,14 @@ const Remind = (() => {
     return (inside() ? [google] : apple ? [file, google] : [google, file]).map((a, i) => a.replace('{c}', i ? '' : 'go')).join('');
   }
   const event = (more) => Object.assign({ stamp: now(), url: home() }, more);
-  const play = () => { const { time, days } = plan(), on = DAYS()[days]; return event({ uid: 'play', time, on, day: C.firstDay(C.dayKey(now()), clock(now()), time, on), title: L('Lantern Isle: time to play'), text: L('Ten minutes is enough. Your daily walk comes first.') }); };
+  const play = () => { const { time, days } = plan(), on = DAYS()[days]; return event({ uid: 'play', time, on, day: C.firstDay(C.dayKey(now()), clock(now()), time, on), title: L('Lantern Isle: time to play'), text: L('Your plan for today is ready.') }); };
   const check = () => { const { time } = plan(), p = Game.plan(); return event({ uid: 'check-' + p.next, time, once: true, day: p.next, title: L('Lantern Isle: memory check-up'), text: L('It takes about 15 quiet minutes. Use the same device as last time.') }); };
 
   async function show() {
     for (;;) {
       const p = plan(), next = Game.plan(), tab = (v, label) => btn('days-' + v, label, '', `aria-pressed="${p.days === v}"`);
       draw(top(L('Reminders')) + `<p>${L('The calendar on your phone or computer can remind you, even when the game is closed.')}</p>
-        <h3>${L('Time to play')}</h3><div class="tabs" role="group" aria-label="${L('Which days')}">${tab('all', L('Every day'))}${tab('three', L('Three days a week'))}</div>${p.days === 'three' ? `<p class="small">${L('Monday, Wednesday and Friday.')}</p>` : ''}
+        <h3>${L('Time to play')}</h3><div class="tabs" role="group" aria-label="${L('Which days')}">${tab('three', L('My practice days'))}${tab('all', L('Every day'))}</div>${p.days === 'three' ? `<p class="small">${L('Your practice days: {0}.', Lang.list(Plan.days().map((d) => Lang.dow(d))))}</p>` : ''}
         <label for="r-time">${L('At what time?')}<input type="time" id="r-time" value="${p.time}" required></label><div class="row" id="r-play">${links(play())}</div>
         ${next.open ? '' : `<h3>${L('Your next check-up')}</h3><p>${L('It opens on {0}. This adds one reminder for that day, at the same time.', `<b>${Lang.date(next.next)}</b>`)}</p><div class="row" id="r-check">${links(check())}</div>`}
         <p id="r-msg" class="yes" role="status"></p>

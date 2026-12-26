@@ -7,7 +7,8 @@ const Game = (() => {
   // ---------- Saved progress ----------
   const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], faces: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3, looks: 2 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
-    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', remind: '', reminded: '', tellings: [], age: '', born: Date.now(), at: 0 });
+    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', remind: '', reminded: '', tellings: [], age: '',
+    years: 0, yearsOn: '', asked: 0, toured: 0, greet: '', goalsOff: '', putoff: '', innOn: '', plans: [], ten: null, tenOld: [], tens: [], born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
   const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, C.upgrade(o || {}, fresh())); };
@@ -38,14 +39,17 @@ const Game = (() => {
   const tap = (root) => live(new Promise((ok) => { want = { root: root || panel, ok }; }));
   // Points the 3D view at the free part of the screen: beside the panel, or above it on a phone.
   function aim() {
-    const flat = innerHeight <= 520 && innerWidth > 560, slim = innerWidth <= 760 && !flat, W = innerWidth, H = innerHeight;
+    const flat = innerHeight <= 520 && innerWidth > 560, slim = innerWidth <= 760 && !flat, W = innerWidth, H = innerHeight; World.rest(!panel.hidden && panel.offsetWidth * panel.offsetHeight > W * H * 0.8);
     if (Game.where === 'title') return World.shift(slim ? 0 : -W * 0.2, !slim ? 0 : H * (World.partAt('ears') ? 0.17 : 0.27));
     if (flat) return World.shift(panel.hidden ? W * 0.26 : panel.className === 'low' ? 0 : W * (panel.className ? 0.37 : 0.29));
     if (!panel.hidden) return slim ? World.shift(0, panel.className ? 0 : Math.min(H * 0.27, panel.offsetHeight / 2)) : World.shift(panel.className ? 0 : Math.min(560, W * 0.46) / 2);
     const list = $('places').firstElementChild; World.shift(0, slim && list ? H / 2 - ($('hud').getBoundingClientRect().bottom + list.getBoundingClientRect().top) / 2 : 0);
   }
+  let shown = '';
   function draw(html, cls) {
     panel.className = cls || ''; panel.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; Film.start(panel);
+    // A new page comes in with a small movement. The next question of the same page does not: it is simply there.
+    const name = panel.querySelector('h1, h2'), key = Game.where + (name ? name.textContent.replace(/\d+/g, '') : ''); panel.toggleAttribute('data-new', key !== shown && G.speed === 1); shown = key;
     $('hud').hidden = $('places').hidden = true; $('tags').hidden = true;
     aim();
     panel.focus({ preventScroll: true });
@@ -59,14 +63,14 @@ const Game = (() => {
   const begin = async (html) => { for (;;) { const v = await ask(html + `<div class="row about">${btn('demo', L('Show me how'), 'how')}${btn('why', L('Why this helps'), 'how')}</div>`); if (v === 'demo') await Demo.show(Game.where); else if (v === 'why') await Why.show(Game.where); else return v; } };
   const face = (id) => Film.face(id);
 
-  // ---------- Pictures ----------
+  // ---------- Pictures: small 3D signs, and drawings of the goods in case a film does not load ----------
   const ICON = {
-    coin: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ember)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/></svg>',
-    note: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h18l9 9v29H11zM29 5v9h9M18 23h13M18 31h13"/></svg>',
-    sun: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--ember)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="9" fill="var(--ember)"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38"/></svg>',
-    ear: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="var(--cyan)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19h8l11-9v28l-11-9H7zM33 18q5 6 0 12M38 12q11 12 0 24"/></svg>',
-    mic: '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="4" width="14" height="25" rx="7" fill="#ff7a1a" stroke="#ff7a1a"/><path d="M10 22q0 14 14 14t14-14M24 36v8M16 44h16"/></svg>',
-    lantern: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--cyan)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4v6M16 10h16M14 16h20q7 9 0 20H14q-7-11 0-20zM16 42h16"/><circle cx="24" cy="26" r="4.5" fill="var(--cyan)"/></svg>',
+    coin: Film.sign('coin'),
+    note: Film.sign('note'),
+    sun: Film.sign('sun'),
+    ear: Film.sign('ear', 'icon'),
+    mic: Film.sign('mic', 'icon'),
+    lantern: Film.sign('lantern'),
     rope: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><g stroke="#d6a968" stroke-width="10"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><g stroke="#8a5f2f" stroke-width="10" stroke-linecap="butt" stroke-dasharray="2.5 5.5"><path d="M66 68Q86 66 88 86"/><ellipse cx="44" cy="46" rx="34" ry="32"/><ellipse cx="44" cy="46" rx="20" ry="18"/></g><path d="M36 7v26M44 6v28M52 7v26" stroke="#f0d3a0" stroke-width="7"/></svg>',
     bread: '<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round"><path d="M28 22h40c18 0 26 14 17 25v24q0 7-7 7H28z" fill="#b8652a"/><path d="M60 27q-6 6-5 15M73 28q-6 6-5 15M84 34q-5 4-5 11" stroke="#eeb06a" stroke-width="4.5"/><path d="M12 47C3 36 11 22 27 22h6c16 0 24 14 15 25v24q0 7-7 7H19q-7 0-7-7z" fill="#f8dcab" stroke="#b8652a" stroke-width="5"/><g fill="#dfb074"><circle cx="24" cy="40" r="2.5"/><circle cx="36" cy="48" r="3"/><circle cx="24" cy="58" r="3"/><circle cx="37" cy="65" r="2.5"/><circle cx="35" cy="34" r="2"/></g></svg>',
     honey: '<svg viewBox="0 0 96 96" fill="none"><rect x="10" y="30" width="54" height="58" rx="13" fill="#f0a01c"/><path d="M17 40v34" stroke="#ffd77a" stroke-width="5" stroke-linecap="round"/><rect x="13" y="13" width="48" height="13" rx="5" fill="#efe7d3"/><path d="M12 27h50v9q0 6-4.5 6T53 36t-5 0v16q0 6-5 6t-5-6V38q-3-3-6 0v5q0 5-5 5t-5-5v-6q-10 2-10-10z" fill="#ffc540"/><g transform="rotate(-14 78 42)"><ellipse cx="73" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(-20 73 31)"/><ellipse cx="82" cy="31" rx="6" ry="9" fill="#dff4fa" transform="rotate(20 82 31)"/><ellipse cx="78" cy="43" rx="14" ry="9" fill="#ffd23f"/><path d="M73 35v16M80 34.5v17M87 37v12" stroke="#2a1c08" stroke-width="4"/></g></svg>',
@@ -174,6 +178,7 @@ const Game = (() => {
     ['green', 'Village Green', 'Faces and names'], ['market', 'Market', 'Spoken orders'], ['inn', 'Inn', 'Stories and talks'],
     ['dock', 'Sky Dock', 'Lantern paths'], ['bell', 'Bell Tower', 'Bell tunes'], ['lookout', 'Lookout', 'Quick looks'], ['light', 'Lighthouse', 'Memory check-up'],
   ];
+  // When the next check-up opens. The player's own plan is in plan.js.
   const plan = () => C.schedule(C.mine(st.sessions, Lang.code), C.dayKey(new Date()));
   function why(k) {
     if (k === 'light') return '';
@@ -182,24 +187,25 @@ const Game = (() => {
     return '';
   }
   function hub(msg) {
-    run(async () => {
+    return run(async () => {
       if (st.turns <= 0) return Play.evening();
-      if (Walk.ready()) return Walk.start();
+      // Once a day, and after the first look around, the plan comes before the island.
+      const today = C.dayKey(new Date()); if (st.toured && st.greet !== today) return Plan.show();
       Game.where = 'hub'; panel.hidden = true; panel.innerHTML = ''; $('lamps').hidden = true; check.hidden = true;
       World.sleep(false); World.go('hub'); World.time(1 - st.turns / maxTurns());
-      const all = maxTurns();
+      const all = maxTurns(), lead = Plan.lead();
       $('hud').hidden = false;
-      $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button></div>`;
+      $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span id="b-suns" role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button></div>`;
       $('b-build').onclick = () => run(shop); $('b-fam').onclick = () => run(Family.board); $('b-prog').onclick = () => run(() => Progress.show()); $('b-set').onclick = () => run(settings);
-      const open = SPOTS.filter(([k]) => C.opened(st, k));
-      const one = ([k, n, sub]) => { const no = why(k), p = plan(); return `<button data-go="${k}" class="${!no && st.double.includes(k) ? 'double' : ''}" ${no ? 'disabled' : ''}>${L(n)}<small>${L(no || sub)}</small>${no || k === 'light' ? '' : Levels.small(k)}${!no && st.double.includes(k) ? '<span class="badge">' + L('Pays double') + '</span>' : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
-      const slim = innerWidth <= 760 || innerHeight <= 520 || !World.ok;
-      const say = msg || (st.met.length < 4 ? L('Start at the Village Green to meet the villagers.') : st.turns === 1 ? L('The sun is low. One turn left today.') : slim ? L('Where to next, {0}?', esc(Store.who.name)) : L('{0} turns of daylight left. Where to next, {1}?', st.turns, esc(Store.who.name)));
+      const open = SPOTS.filter(([k]) => C.opened(st, k)), slim = innerWidth <= 760 || innerHeight <= 520 || !World.ok;
+      const one = ([k, n, sub]) => { const no = why(k), p = plan(), next = lead.id === k; return `<button data-go="${k}" class="${next ? 'next' : !no && st.double.includes(k) ? 'double' : ''}" ${no ? 'disabled' : ''}>${next && !slim ? Plan.ARROW : ''}${L(n)}<small>${L(no || sub)}</small>${no || k === 'light' ? '' : Levels.small(k)}${next ? `<span class="badge">${L('Next')}</span>` : ''}${!no && st.double.includes(k) ? '<span class="badge">' + L('Pays double') + '</span>' : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
       $('tags').hidden = slim; $('tags').innerHTML = slim ? '' : open.map(one).join('');
-      $('places').hidden = false; $('places').innerHTML = `<p><span>${say}</span></p>` + (slim ? open.map(one).join('') : '');
+      $('places').hidden = false; $('places').innerHTML = (msg ? `<p><span>${msg}</span></p>` : '') + lead.html + (slim ? open.map(one).join('') : ''); Film.move($('places')); shown = '';
       for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => visit(b.dataset.go);
-      World.mark(Object.fromEntries(open.filter(([k]) => !why(k)).map(([k]) => [k, st.double.includes(k) ? 2 : 1])));
+      document.querySelectorAll('[data-plan]').forEach((b) => { b.onclick = () => run(Plan.show); }); const nx = document.querySelector('[data-next]'); if (nx) nx.onclick = () => Plan.go(nx.dataset.next);
+      World.mark(Object.fromEntries(open.filter(([k]) => !why(k)).map(([k]) => [k, k === lead.id || st.double.includes(k) ? 2 : 1])));
       aim(); place();
+      if (!st.toured) { await Start.tour(); return hub(); }
     });
   }
   function chips() {
@@ -215,25 +221,28 @@ const Game = (() => {
       const p = World.tag(b.dataset.go); if (!p) continue;
       const w = b.offsetWidth, h = b.offsetHeight;
       let x = Math.max(8, Math.min(innerWidth - w - 8, p[0] - w / 2)), y = Math.max(80, Math.min(innerHeight - h - 80, p[1] - h));
-      for (const s of seen) if (x < s.x + s.w + 6 && s.x < x + w + 6 && y < s.y + s.h + 6 && s.y < y + h + 6) y = s.y + s.h + 8;
+      // A name that covers another one moves down, until it is clear of them all.
+      for (let i = 0; i < 9; i++) { const s = seen.find((s) => x < s.x + s.w + 6 && s.x < x + w + 6 && y < s.y + s.h + 6 && s.y < y + h + 6); if (!s) break; y = s.y + s.h + 8; }
       seen.push({ x, y, w, h }); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
   }
   function visit(k) {
     if (k === 'light') return run(Checkup.start);
-    Game.where = k; World.go(k); run(async () => { await Demo.first(k); return Play[k](); });
+    Game.where = k; World.go(k); return run(async () => { await Demo.first(k); return Play[k](); });
   }
 
   // Pays for a finished activity and uses up one turn. `points` is [how much was right from 0 to 1, what the graph shows].
-  async function finish(k, base, lines, note, points) {
+  // `slip` is what went wrong, if anything did, with one thing to try: [what, try]. The page ends with the way to the next step.
+  async function finish(k, base, lines, note, points, slip) {
     const x2 = st.double.includes(k), got = x2 ? base * 2 : base;
     st.coins = C.addCoins(st.coins, got); st.earned += got; st.turns--; st.last[k] = st.day; st.lastPlace = k;
     if (x2) st.double = st.double.filter((d) => d !== k);
     const p = points ? Family.score(k, ...points) : { lines: [], note: '' }, g = points ? Levels.add(k, ...points, p.record) : null;
     save(); Sound.good(); if (g) g.chime();
-    await ask(top(L('Well done'), false) + (g ? g.html : '') + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}` + btn('ok', L(st.turns ? 'Back to the island' : 'Evening is here'), 'go'));
-    await Levels.cheer(g); hub();
+    const v = await ask(top(L('Well done'), false) + (g ? g.html : '') + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${ICON.coin}${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}${slipped(slip)}` + Plan.ways());
+    await Levels.cheer(g); return Plan.onward(v);
   }
+  const slipped = (s) => (s ? `<div class="slip"><p><b>${L('What slipped away')}</b>${s[0]}</p><p><b>${L('Try this next time')}</b>${s[1]}</p></div>` : '');
   const gains = (list) => list.map(([a, b]) => `<li class="pts"><span>${a}</span><b dir="ltr">${b}</b></li>`).join('');
 
   // ---------- Building ----------
@@ -249,7 +258,7 @@ const Game = (() => {
   ];
   const maxTurns = () => (st.built.includes('clock') ? 4 : 3);
   async function shop() {
-    const v = await ask(top(L('What will you build?')) + `<p>${L('You have <b>{0} coins</b>. {1} of 8 built.', st.coins, st.built.length)}</p><div class="shop">` + SHOP.map(([k, n, c, d]) => { const has = st.built.includes(k); return `<button data-v="${k}" ${has || c > st.coins ? 'disabled' : ''}><strong>${L(n)}</strong><strong>${has ? L('Built') : Lang.count(c, 'coin')}</strong><span>${L(d)}</span></button>`; }).join('') + '</div>', 'wide');
+    const v = await ask(top(L('What will you build?')) + `<p>${L('You have <b>{0} coins</b>. {1} of 8 built.', st.coins, st.built.length)}</p><div class="shop">` + SHOP.map(([k, n, c, d]) => { const has = st.built.includes(k); return `<button data-v="${k}" ${has || c > st.coins ? 'disabled' : ''}>${Film.art(k, has || c <= st.coins ? '' : 'quiet')}<strong>${L(n)}</strong><strong>${has ? L('Built') : Lang.count(c, 'coin')}</strong><span>${L(d)}</span></button>`; }).join('') + '</div>', 'wide');
     const it = SHOP.find((s) => s[0] === v);
     st.coins -= it[2]; st.built.push(v); if (v === 'clock') st.turns++;
     save(); World.go(v); draw(top(L('{0} is ready', L(it[1])), false) + `<p>${L(it[3])}</p>` + btn('ok', L('Back to the island'), 'go')); await sleep(500);
@@ -267,6 +276,7 @@ const Game = (() => {
   async function settings(note) {
     const bad = Store.trouble || !Store.stored;
     draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}${btn('how', L('How to play'))}</div>
+      <h3>${L('Your age')}</h3><p>${L(C.ageNow(st, C.dayKey(new Date())) ? 'The game uses your age to compare your results with people as old as you.' : 'If you tell the game your age, it can compare your results with people as old as you.')}</p><div class="row">${btn('age', L(C.ageNow(st, C.dayKey(new Date())) ? 'Change my age' : 'Type my age'))}</div>
       <h3>${L('Language')}</h3>${langs('s-lang')}
       <h3>${L('Colors')}</h3>${looks()}<p class="small">${L('The check-up looks the same in both, so results can be compared.')}</p>
       <h3>${L('Reminders')}</h3><p>${L('Your calendar can remind you to play, and tell you when the next check-up opens.')}</p><div class="row">${btn('remind', L('Set a reminder'))}</div>
@@ -288,13 +298,13 @@ const Game = (() => {
       if (v.startsWith('lang-')) { await live(speak(v.slice(5), true)); return settings(); }
       if (v.startsWith('look-')) { st.look = v.slice(5); look(st.look); save(); return settings(); }
       if (v === 'switch') return change();
-      if (v === 'how') return Demo.list();
+      if (v === 'how') return Demo.list(); if (v === 'age') { await Start.age(); return settings(); }
       if (v === 'remind') { await Remind.show(); return settings(); }
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
       if (v === 'test') await Sound.say('i_Orla');
       if (v === 'copy') { if (await copyCode()) msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); else { $('s-code').value = C.pack(st); $('s-code').select(); msg(L('Copy the code from the box above.')); } }
       if (v === 'restore') { const o = C.unpack($('s-code').value); if (!o) msg(L('That code does not work. Check that you pasted all of it.')); else { refill(Object.assign(o, { born: Date.now(), lang: Lang.code })); save(); setup(); return hub(L('Welcome back. Your progress is restored.')); } }
-      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, remind: st.remind, reminded: st.reminded, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
+      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, years: st.years, yearsOn: st.yearsOn, asked: st.asked, toured: st.toured, remind: st.remind, reminded: st.reminded, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
       if (v === 'remove' && twice(v, el, L('Yes, remove {0}', Store.who.name), L('This removes the player from the list, with the island, points and check-up results.'))) { try { await Store.remove(); return enter(); } catch (e) { msg(Family.trouble(e)); } }
     }
   }
@@ -310,16 +320,15 @@ const Game = (() => {
     $('w-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
     Sound.say('i_Orla').catch(() => {});
     while ((await tap()).v === 'play') { Sound.stop(); Sound.say('i_Orla').catch(() => {}); }
-    const v = await ask(top(L('How it works'), false) + `<p>${L('Each day has three turns of daylight. Visit a place, remember what you see or hear, and earn coins to rebuild the town.')}</p><p>${L('You also earn points for how much you remember. The family board adds them up every week.')}</p><p>${L('The Lighthouse is different. It measures your memory so you can see later whether anything changed. The first visit takes about 15 quiet minutes.')}</p><div class="stackup">${btn('play', `${L('Explore the island')}<span>${L('You can visit the Lighthouse later today.')}</span>`, 'go')}${btn('check', `${L('Start with the memory check-up')}<span>${L('Best if you have 15 minutes now.')}</span>`)}</div>`);
     st.welcomed = true; save();
-    return v === 'check' ? Checkup.start() : hub();
   }
   // From choosing a player to being on the island. `known` skips the list.
   async function enter(known) {
     Game.where = 'intro'; $('hud').hidden = $('places').hidden = $('tags').hidden = true;
     if (!(known && (await Family.open(known)))) await Family.signIn();
     save(); setup(); Family.refresh(); try { await Sound.need(); } catch (e) { /* the words then appear without sound */ }
-    return st.welcomed ? hub() : welcome();
+    if (!st.welcomed) await welcome(); if (!st.asked) await Start.age();
+    return hub();
   }
   const change = () => run(async () => { await Store.leave(); return enter(); });
   function title() {
@@ -337,9 +346,9 @@ const Game = (() => {
   }
   let ready = null;
   function boot() {
-    Lang.start(); ready = Store.init(); Store.onmerge = (o) => refill(o); Voice.init(); Progress.init(); Walk.init();
+    Lang.start(); ready = Store.init(); Store.onmerge = (o) => refill(o); Voice.init(); Plan.init(); Walk.init();
     World.init($('c')); World.onframe = place; setup(); let c = ''; try { c = localStorage.getItem(LOOK) || ''; } catch (e) { /* first visit */ } look(c); World.go('title'); title();
     addEventListener('resize', () => { if (Game.where === 'hub' && panel.hidden && check.hidden) hub(); else aim(); });
   }
-  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, look, looks, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, hub, finish, maxTurns, SPOTS, why, plan, speak, change, boot, panel, check, $, where: 'title' });
+  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, look, looks, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, slipped, hub, visit, shop, finish, maxTurns, SPOTS, SHOP, why, plan, speak, change, boot, panel, check, $, where: 'title' });
 })();

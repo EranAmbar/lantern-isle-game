@@ -1,7 +1,7 @@
 // The practice activities. Each one is an async function that ends in Game.finish().
 // Game.expect holds the right answer for the current question, for the automatic play-through test.
 const Play = (() => {
-  const { C, ICON, Sound, Voice, sleep, tap, draw, ask, begin, top, btn, unsure, face, rec, save, finish, gains, VILLAGER, panel, $ } = Game;
+  const { C, ICON, Sound, Voice, sleep, tap, draw, ask, begin, top, btn, unsure, face, ear, rec, save, finish, gains, VILLAGER, panel, $ } = Game;
   const st = Game.st;
   const nm = Lang.name;
   const spread = (list) => C.shuffle(list);
@@ -26,8 +26,8 @@ const Play = (() => {
     const heard = mode === 'heard';
     const { news, again, ids } = C.greet(st, Content.VILLAGERS.map((v) => v.id), cap), fresh = news.concat(again);
     for (const id of fresh) {
-      draw(top(L(news.includes(id) ? 'Someone new' : 'A familiar name')) + face(id) + (heard ? `<div class="ear">${ICON.ear}<span>${st.captions ? nm(id) : L('Listen for the name')}</span></div>` : `<p class="name">${nm(id)}</p>`) + (news.includes(id) ? '' : `<p>${L('You already know this name. The picture is new.')}</p>`) + `<p>${L('Say the name aloud once, and look for something about the face that helps it stick.')}</p><div class="row">${heard ? btn('again', L('Hear it again'), '', 'disabled') : ''}${btn('next', L('I will remember'), 'go', heard ? 'disabled' : '')}</div>`);
-      if (heard) { await Sound.say('i_' + id); panel.querySelectorAll('[data-v]').forEach((b) => { b.disabled = false; }); }
+      const show = (on) => draw(top(L(news.includes(id) ? 'Someone new' : 'A familiar name')) + face(id) + (heard ? ear(Sound.words ? nm(id) : L('Listen for the name')) : `<p class="name">${nm(id)}</p>`) + (news.includes(id) ? '' : `<p>${L('You already know this name. The picture is new.')}</p>`) + `<p>${L('Say the name aloud once, and look for something about the face that helps it stick.')}</p><div class="row">${heard ? btn('again', L('Hear it again'), '', on ? 'disabled' : '') : ''}${btn('next', L('I will remember'), 'go', on ? 'disabled' : '')}</div>`); show(heard);
+      if (heard) { await Sound.say('i_' + id); if (Sound.off) show(false); else panel.querySelectorAll('[data-v]').forEach((b) => { b.disabled = false; }); }
       while ((await tap()).v === 'again') { await Sound.say('n_' + id); }
     }
     news.forEach((id) => { st.met.push(id); st.seen[id] = 0; }); st.faces.push(...fresh); save(); World.people(st.met.map((id) => VILLAGER[id]));
@@ -42,9 +42,9 @@ const Play = (() => {
     const msg = (t) => { $('g-msg').textContent = t; };
     const flip = async (i) => {
       const c = g.cards[i], el = els[i]; el.disabled = true;
-      el.querySelector('.front').innerHTML = c.kind === 'face' ? Film.photo(c.id) : heard && !st.captions ? ICON.ear : nm(c.id);
+      el.querySelector('.front').innerHTML = c.kind === 'face' ? Film.photo(c.id) : heard && !Sound.words ? ICON.ear : nm(c.id);
       el.classList.add('up'); el.setAttribute('aria-label', `${L('Card {0}', i + 1)}, ${c.kind === 'face' ? L('a face') : heard ? L('a spoken name') : nm(c.id)}`);
-      if (c.kind === 'name' && heard) await Sound.say('n_' + c.id); else await sleep(260);
+      if (c.kind === 'name' && heard) { await Sound.say('n_' + c.id); if (Sound.words) el.querySelector('.front').innerHTML = nm(c.id); } else await sleep(260);
     };
     while (!g.done) {
       const a = +(await tap()).v; await flip(a);
@@ -67,7 +67,7 @@ const Play = (() => {
       if (ok) Sound.good(); else if (!open) Sound.bad();
       await ask(top(ok ? L('Yes, that is {0}', nm(id)) : L('This is {0}', nm(id))) + face(id) + (ok ? '' : open ? `<p>${L('That is fine. Take another look at {0}.', nm(id))}</p>` : `<p class="no">${L('You said {0}. Take another look at {1}.', nm(v), nm(id))}</p>`) + btn('ok', L('Next'), 'go'));
     }
-    if (picked && !(heard && st.captions)) rec(heard ? 'nameHeard' : 'nameRead', pickHits, picked);
+    if (picked && !(heard && Sound.words)) rec(heard ? 'nameHeard' : 'nameRead', pickHits, picked);
     if (spoken) rec('nameSaid', spokenHits, spoken);
     Walk.met(ids);
     st.lv.names = C.level(st.lv.names, g.slips <= 1 && hits === quiz.length ? 1 : g.slips > ids.length ? 0 : 0.7, 3, 8);
@@ -97,7 +97,7 @@ const Play = (() => {
     const n = sizes[k], full = pays[k] + extra, list = C.orders(n, st.met), noted = new Set();
     for (let i = 0; i < list.length; i++) {
       const o = list[i], clip = `o_${VILLAGER[o.who].v}_${o.good}_${o.place}`, words = Lang.order(o); let again = 1;
-      const show = (busyNow) => draw(top(L('Order {0} of {1}', i + 1, n)) + face(o.who) + `<div class="ear">${ICON.ear}<span>${noted.has(i) || st.captions ? words : L('{0} is asking for something', nm(o.who))}</span></div><div class="row">${btn('again', L(again ? 'Hear it again' : 'Heard twice'), '', busyNow || !again ? 'disabled' : '')}${btn('note', noted.has(i) ? L('Written down') : L('Write a note ({0} left)', st.notes), '', busyNow || noted.has(i) || !st.notes ? 'disabled' : '')}${btn('next', L(i + 1 < n ? 'Next villager' : 'That is everyone'), 'go', busyNow ? 'disabled' : '')}</div>`);
+      const show = (busyNow) => draw(top(L('Order {0} of {1}', i + 1, n)) + face(o.who) + ear(noted.has(i) || Sound.words ? words : L('{0} is asking for something', nm(o.who))) + `<div class="row">${btn('again', L(again ? 'Hear it again' : 'Heard twice'), '', busyNow || !again ? 'disabled' : '')}${btn('note', noted.has(i) ? L('Written down') : L('Write a note ({0} left)', st.notes), '', busyNow || noted.has(i) || !st.notes ? 'disabled' : '')}${btn('next', L(i + 1 < n ? 'Next villager' : 'That is everyone'), 'go', busyNow ? 'disabled' : '')}</div>`);
       show(true); await sleep(500); await Sound.say(clip); show(false);
       for (let v; (v = (await tap()).v) !== 'next';) { if (v === 'again') { again--; show(true); await Sound.say(clip); } if (v === 'note') { noted.add(i); st.notes--; save(); } show(false); }
     }
@@ -139,7 +139,7 @@ const Play = (() => {
     const both = { contains: (b) => box.contains(b) || panel.contains(b) }; let ships = 0, sum = 0, best = 0, part = 0; const miss = [];
     try {
       for (let r = 0; r < 3; r++) {
-        const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; hide(); say(L('Airship {0} of 3. Watch who pops up.', r + 1)); await sleep(1100); await show(p);
+        const p = C.path(st.lv.lamps, 9), extra = st.built.includes('lookout') ? 2 : 0; hide(); say(L('Airship {0} of 3. Watch who pops up.', r + 1)); await sleep(1100); await Ears.watch(() => show(p));
         say(L('Hold it in mind.')); await sleep(2000); say(L('Your turn. Tap {0} lanterns in the same order.', p.length), unsure()); els.forEach((b) => { b.disabled = false; });
         let ok = true, open = false, k = 0;
         for (const i of p) { Game.expect = String(i); const a = (await tap(both)).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } Sound.pop(); const right = v === i; light(v, true, right ? '' : 'oops'); if (!right) els[v].classList.add('oops'); setTimeout(() => { light(v, false); els[v].classList.remove('oops'); }, right ? 620 : 900); if (!right) { ok = false; break; } k++; await sleep(120); }
@@ -159,14 +159,14 @@ const Play = (() => {
   const bellRow = (one) => `<div class="bells" dir="ltr">${NAME.map((c, i) => one(i, art(100 - i * 14) + L(c))).join('')}</div>`;
   async function bell() {
     const bells = (off) => bellRow((i, t) => btn(i, t, '', off ? 'disabled' : ''));
-    const start = () => draw(top(L('Remember the tune')) + `<p>${L('Tap the bells to hear them. When you know them, listen to a tune and play it back.')}</p>${bells()}<div class="row">${btn('go', L('I know the bells'), 'go')}${btn('demo', L('Show me how'), 'how')}</div>`); start();
+    const start = () => draw(top(L('Remember the tune')) + `<p>${L('Tap the bells to hear them. When you know them, listen to a tune and play it back.')}</p>${bells()}<button class="link nosound" data-nosound="">${L('No sound?')}</button><div class="row">${btn('go', L('I know the bells'), 'go')}${btn('demo', L('Show me how'), 'how')}</div>`); start();
     const ring = (i) => { Sound.bell(i); const b = panel.querySelectorAll('.bells button')[i]; if (b) { b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 260); } };
     for (let v; (v = (await tap()).v) !== 'go';) { if (v === 'demo') { await Demo.show('bell'); start(); } else ring(+v); }
     let good = 0, sum = 0, best = 0, part = 0; const miss = [];
     for (let r = 0; r < 3; r++) {
       const t = []; while (t.length < st.lv.bells) { const x = Math.floor(Math.random() * 4); if (t.length < 2 || x !== t[t.length - 1] || x !== t[t.length - 2]) t.push(x); }
-      const play = async () => { for (const i of t) { Sound.bell(i); await sleep(800); } };
-      draw(top(L('Tune {0} of 3', r + 1)) + `<div class="ear">${ICON.ear}<span>${L('Listen')}</span></div>${bells(true)}`); await sleep(900); await play(); await sleep(900);
+      const play = async () => { if (Sound.off) return light(); await Sound.tune(t, 800); if (Sound.off) await light(); }, light = async () => { for (const i of t) { ring(i); await sleep(800); } };
+      draw(top(L('Tune {0} of 3', r + 1)) + ear(L(Sound.off ? 'Watch which bells light up' : 'Listen')) + bells(true)); await sleep(900); await play(); await sleep(900);
       draw(top(L('Tune {0} of 3', r + 1)) + `<p><b>${L('Your turn.')}</b>${L(' Play {0} bells in the same order.', t.length)}</p>${bells()}${unsure()}`);
       let ok = true, open = false, k = 0; for (const i of t) { Game.expect = String(i); const a = (await tap()).v, v = +a; if (a === C.UNSURE) { ok = false; open = true; break; } ring(v); if (v !== i) { ok = false; break; } k++; } part += ok ? 1 : (k / t.length) * 0.6; if (!ok) miss.push([k, t.length]); await sleep(900);
       if (ok) { good++; sum += t.length + 2; best = Math.max(best, t.length); }
@@ -217,11 +217,11 @@ const Play = (() => {
     if (mode === 'read') await ask(top(t.title) + text(t) + btn('ok', L('I have read it'), 'go'), 'wide');
     else {
       let left = 1;
-      const show = (on) => draw(top(t.title) + `<div class="ear">${ICON.ear}<span>${L(on ? 'Listen' : 'That was the end')}</span></div>${st.captions ? text(t) : ''}<div class="row">${btn('again', L(left ? 'Hear it once more' : 'Heard twice'), '', on || !left ? 'disabled' : '')}${btn('ok', L('I will remember'), 'go', on ? 'disabled' : '')}</div>`);
+      const show = (on) => draw(top(t.title) + ear(L(on ? 'Listen' : Sound.off ? 'Read it on the screen' : 'That was the end')) + `${Sound.words ? text(t) : ''}<div class="row">${btn('again', L(left ? 'Hear it once more' : 'Heard twice'), '', on || !left ? 'disabled' : '')}${btn('ok', L('I will remember'), 'go', on ? 'disabled' : '')}</div>`);
       show(true); await sleep(600); await Sound.tale(t.id); show(false);
       while ((await tap()).v === 'again') { left--; show(true); await Sound.tale(t.id); show(false); }
     }
-    st.tales[t.id] = (st.tales[t.id] || 0) + 1; st.innDay = st.day; st.innOn = C.dayKey(new Date()); st.pending.push({ id: t.id, mode: mode === 'heard' && st.captions ? 'both' : mode }); save();
+    st.tales[t.id] = (st.tales[t.id] || 0) + 1; st.innDay = st.day; st.innOn = C.dayKey(new Date()); st.pending.push({ id: t.id, mode: mode === 'heard' && Sound.words ? 'both' : mode }); save();
     await finish('inn', 3, [[L(story ? 'Story' : 'Conversation'), t.title]], L('Keep it in mind. The innkeeper will ask four questions this evening, and each right answer earns 3 coins.'));
   }
 

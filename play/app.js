@@ -29,8 +29,9 @@ const Game = (() => {
   const sleep = (ms) => live(new Promise((r) => setTimeout(r, ms / G.speed)));
   let want = null;
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.disabled) return;
-    Sound.wake();
+    const b = e.target.closest('button'); if (b && b.closest('#ears')) return; // it does its own repairs
+    Sound.wake(); if (!b || b.disabled) return;
+    if (b.dataset.nosound !== undefined) return Ears.help(b.dataset.nosound === 'again');
     if (b.dataset.leave !== undefined) { check.hidden = true; World.sleep(false); return hub(); }
     // The microphone has to start inside the click itself.
     if (b.dataset.mic !== undefined) Voice.start(b.dataset.mic === 'more');
@@ -62,6 +63,8 @@ const Game = (() => {
   // The first screen of a place. "Show me how" plays its demo, "Why this helps" tells what studies found, and both come back here.
   const begin = async (html) => { for (;;) { const v = await ask(html + `<div class="row about">${btn('demo', L('Show me how'), 'how')}${btn('why', L('Why this helps'), 'how')}</div>`); if (v === 'demo') await Demo.show(Game.where); else if (v === 'why') await Why.show(Game.where); else return v; } };
   const face = (id) => Film.face(id);
+  // "Listen", with a way out for somebody who hears nothing.
+  const ear = (text) => `<div class="hear"><div class="ear">${ICON.ear}<span>${text}</span></div><button class="link nosound" data-nosound="again">${L('No sound?')}</button></div>`;
 
   // ---------- Pictures: small 3D signs, and drawings of the goods in case a film does not load ----------
   const ICON = {
@@ -80,39 +83,72 @@ const Game = (() => {
   };
 
   // ---------- Sound ----------
+  // The sound card itself, and getting it back after a call or another app, is in keeper.js. What the player sees of that is in ears.js.
   const Sound = (() => {
-    let ctx, out, on = [], words = {}, tales = {};
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    let out, on = [], words = {}, tales = {}, hum = null, busy = 0, last = null, loose = false;
+    // Tells the phone what the sound is for. "playback" is heard in silent mode too. With the microphone open it is another kind.
+    const session = (mic) => { if (navigator.audioSession) try { navigator.audioSession.type = mic ? 'play-and-record' : 'playback'; } catch (e) { /* the phone decides */ } if (hum) { if (mic) hum.pause(); else hum.play().catch(() => {}); } };
+    // iPhones from before that setting follow the silent switch, unless the page also plays an ordinary sound file. This one is silent.
+    const humming = () => { if (hum || !ios) return; const n = 8000, b = (v, k) => String.fromCharCode(...Array.from({ length: k }, (_, i) => (v >> (8 * i)) & 255)); hum = new Audio('data:audio/wav;base64,' + btoa('RIFF' + b(36 + n, 4) + 'WAVEfmt ' + b(16, 4) + b(1, 2) + b(1, 2) + b(n, 4) + b(n, 4) + b(1, 2) + b(8, 2) + 'data' + b(n, 4) + '\x80'.repeat(n))); hum.loop = true; hum.setAttribute('playsinline', ''); hum.play().catch(() => {}); };
+    const keep = Keeper({ make: () => new (window.AudioContext || window.webkitAudioContext)(), session, onnew(ctx) { on = []; out = ctx.createGain(); out.connect(ctx.destination); S.volume(st.vol); }, onchange: (lost) => Ears.lost(lost) });
     const S = {
-      ready: false,
+      ready: false, get off() { return keep.off; }, get cuts() { return keep.cuts; }, get lost() { return keep.lost; },
+      // Whether spoken words are also written on the screen: the player's setting, or because the game goes on without sound.
+      get words() { return st.captions || keep.off; },
       async init() {
-        if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch (e) { /* older iPhones follow the silent switch */ }
-        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-        if (!out) { out = ctx.createGain(); out.connect(ctx.destination); S.volume(st.vol); }
-        S.wake();
+        if (!navigator.audioSession) humming();
+        if (keep.ctx) keep.touch(); else keep.fresh();
         await S.need(); S.ready = true;
       },
       // The recordings of the chosen language. Each is loaded once.
       async need() { const c = Lang.code; if (!words[c]) words[c] = await S.file('words'); },
-      async file(n) { const r = await fetch(Lang.sound(n)); if (!r.ok) throw new Error('sound ' + n); const b = await r.arrayBuffer(); return new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)); },
-      wake() { if (ctx && ctx.state !== 'running') ctx.resume(); },
+      async file(n) { const r = await fetch(Lang.sound(n)); if (!r.ok) throw new Error('sound ' + n); const b = await r.arrayBuffer(); return new Promise((ok, no) => keep.ctx.decodeAudioData(b, ok, no)); },
+      // Loads a recording. If that fails, the player can try again instead of waiting for a voice that never comes.
+      async load(get) { for (;;) { try { return await live(get()); } catch (e) { if (e instanceof Quit) throw e; if (keep.off || G.speed !== 1) return null; await live(Ears.offline()); } } },
+      wake() { keep.touch(); },
+      // For the sound help: everything new, inside a touch.
+      repair() { keep.quiet(false); humming(); session(true); session(false); keep.touch(true); },
+      hush() { S.stop(); keep.quiet(true); },
       volume(v) { st.vol = v; if (out) out.gain.value = v * v * 1.7; },
-      // An iPhone keeps the microphone closed while the page only plays sound.
-      mic(open) { if (navigator.audioSession) try { navigator.audioSession.type = open ? 'play-and-record' : 'playback'; } catch (e) { /* the phone decides */ } },
+      mic(open) { keep.listen(open); },
       stop() { on.forEach((n) => { try { n.stop(); } catch (e) { /* already over */ } }); on = []; },
-      play(buf, at, from, len) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
-      async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); } },
+      play(buf, at, from, len) { const s = keep.ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
+      // Plays something to its end. If a call or another app cuts it off, the player is told, and then hears it again from the start.
+      // `once` gives back false instead: for the check-up, where nothing may be heard twice, and for the pages that set the sound.
+      async whole(begin, ms, once) {
+        const j = job, start = () => { if (job === j) begin(); }; if (loose) { S.stop(); loose = false; } if (!once) last = () => S.whole(begin, ms);
+        if (G.speed !== 1) { begin(); await sleep(ms); return true; }
+        busy++;
+        try {
+          if (!once) await live(Ears.first());
+          for (;;) { if (keep.off) { await sleep(300); return !once; } if (await live(keep.during(start, ms))) return true; S.stop(); if (once) return false; await live(keep.mend()); if (!keep.off) await live(Ears.again()); }
+        } finally { busy--; }
+      },
+      // After the sound help: what was on this page once more, unless it is about to be repeated anyway.
+      cut() { if (busy) keep.cuts++; }, replay() { if (busy || !last || keep.off) return; const p = last(); loose = true; p.catch(() => {}); },
+      async say(id, once) {
+        const m = Lang.voice[id]; if (!S.ready || !m) return sleep(600); if (!words[Lang.code]) await S.load(S.need); const all = words[Lang.code]; if (!all) return sleep(600);
+        document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i');
+        try { return await S.whole(() => S.play(all, keep.ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12), m[1] * 1000 + 180, once); } finally { document.body.classList.remove('speaking'); }
+      },
       // One number a second, timed by the sound card.
-      async digits(list) { const t = ctx.currentTime + 0.15; list.forEach((d, i) => { const m = Lang.voice['d' + d]; S.play(words[Lang.code], t + i, m[0] - 0.04, m[1] + 0.1); }); await sleep(list.length * 1000 + 50); },
-      async tale(id) { const k = Lang.code + id, b = (tales[k] = tales[k] || (await live(S.file(id)))); S.play(b, ctx.currentTime + 0.05, 0); await sleep(b.duration * 1000); },
+      digits(list, once) { return S.whole(() => { const t = keep.ctx.currentTime + 0.15; list.forEach((d, i) => { const m = Lang.voice['d' + d]; S.play(words[Lang.code], t + i, m[0] - 0.04, m[1] + 0.1); }); }, list.length * 1000 + 50, once); },
+      async tale(id) { const k = Lang.code + id, b = (tales[k] = tales[k] || (await S.load(() => S.file(id)))); if (b) await S.whole(() => S.play(b, keep.ctx.currentTime + 0.05, 0), b.duration * 1000); },
+      tune(list, gap) { return S.whole(() => list.forEach((i, n) => S.bell(i, 0.02 + (n * gap) / 1000)), list.length * gap); },
       tone(f, len, loud, at) {
-        if (!ctx) return; const t = ctx.currentTime + (at || 0.02);
+        const ctx = keep.ctx; if (!ctx || keep.off) return; const t = ctx.currentTime + (at || 0.02);
         [[1, 1], [2, 0.35], [3, 0.16], [4.2, 0.07]].forEach(([k, a]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud * a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + len / Math.sqrt(k)); o.connect(g); g.connect(out); o.start(t); o.stop(t + len); on.push(o); });
       },
-      bell(i) { S.tone([175, 233, 311, 415][i], 1.1, 0.5); },
+      bell(i, at) { S.tone([175, 233, 311, 415][i], 1.1, 0.5, at); },
       good() { S.tone(392, 0.5, 0.16); S.tone(523, 0.7, 0.16, 0.12); },
       bad() { S.tone(196, 0.5, 0.16); },
       pop() { S.tone(620, 0.16, 0.22); S.tone(930, 0.12, 0.12, 0.07); },
     };
+    const leave = () => { keep.leave(); if (hum) hum.pause(); }, back = () => { if (document.hidden) return; keep.back(); };
+    document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back())); addEventListener('pagehide', leave); addEventListener('pageshow', back);
+    // The control panel or a call banner may only take the focus. A quick look at the clock is enough then.
+    addEventListener('focus', () => { if (keep.ctx && !keep.away) keep.mend(); });
     return S;
   })();
 
@@ -280,7 +316,7 @@ const Game = (() => {
       <h3>${L('Language')}</h3>${langs('s-lang')}
       <h3>${L('Colors')}</h3>${looks()}<p class="small">${L('The check-up looks the same in both, so results can be compared.')}</p>
       <h3>${L('Reminders')}</h3><p>${L('Your calendar can remind you to play, and tell you when the next check-up opens.')}</p><div class="row">${btn('remind', L('Set a reminder'))}</div>
-      <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div>${btn('test', L('Play a voice'))}</div>
+      <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div class="row">${btn('test', L('Play a voice'))}${btn('deaf', L('I hear nothing'))}</div>
       <label class="tick" for="s-cap"><input type="checkbox" id="s-cap" ${st.captions ? 'checked' : ''}><span>${L('Show spoken words on screen')}</span></label><p class="small">${L('Use this if voices are hard to hear. Stories and names you heard with words on screen are not counted as heard.')}</p>
       ${Voice.has ? `<label class="tick" for="s-speak"><input type="checkbox" id="s-speak" ${st.speak ? 'checked' : ''}><span>${L('Let me answer by speaking')}</span></label><p class="small">${L('Claude’s dictation service turns your voice into text. The game saves only your score, not your words. The Lighthouse check-up always uses taps, so a misheard word cannot lower your result.')}</p>` : `<p class="small">${L('In the evening you can tell a story aloud. This device writes down what you say, and the game counts the details. Everywhere else you answer by tapping.')}</p>`}
       <h3>${L('Family')}</h3>${Family.ticks()}
@@ -301,7 +337,7 @@ const Game = (() => {
       if (v === 'how') return Demo.list(); if (v === 'age') { await Start.age(); return settings(); }
       if (v === 'remind') { await Remind.show(); return settings(); }
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
-      if (v === 'test') await Sound.say('i_Orla');
+      if (v === 'test') { if (Sound.off) await live(Ears.help()); Sound.stop(); Sound.say('i_Orla', true).catch(() => {}); } if (v === 'deaf') await live(Ears.help());
       if (v === 'copy') { if (await copyCode()) msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); else { $('s-code').value = C.pack(st); $('s-code').select(); msg(L('Copy the code from the box above.')); } }
       if (v === 'restore') { const o = C.unpack($('s-code').value); if (!o) msg(L('That code does not work. Check that you pasted all of it.')); else { refill(Object.assign(o, { born: Date.now(), lang: Lang.code })); save(); setup(); return hub(L('Welcome back. Your progress is restored.')); } }
       if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, years: st.years, yearsOn: st.yearsOn, asked: st.asked, toured: st.toured, remind: st.remind, reminded: st.reminded, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
@@ -316,10 +352,10 @@ const Game = (() => {
   const looks = () => `<div class="tabs" role="group" aria-label="${L('Colors')}">${btn('look-', L('Dark'), '', `aria-pressed="${st.look !== 'bright'}"`)}${btn('look-bright', L('Bright'), '', `aria-pressed="${st.look === 'bright'}"`)}</div>`;
   function setup() { if (Store.who) look(st.look); World.build(st.built); World.people(st.met.map((id) => VILLAGER[id])); Sound.volume(st.vol); }
   async function welcome() {
-    draw(top(L('First, set the sound'), false) + `<div class="ear">${ICON.ear}<span>${L('Listen to {0}', Lang.name('Orla'))}</span></div><label for="w-vol">${L('Volume')}<input type="range" id="w-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label>${matchMedia('(pointer: coarse)').matches ? `<p class="small">${L('Hear nothing? Turn off silent mode on your phone and turn its volume up.')}</p>` : ''}<div class="row">${btn('play', L('Play again'))}${btn('ok', L('I can hear every word'), 'go')}</div>`);
+    draw(top(L('First, set the sound'), false) + `<div class="ear">${ICON.ear}<span>${L('Listen to {0}', Lang.name('Orla'))}</span></div><label for="w-vol">${L('Volume')}<input type="range" id="w-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div class="row">${btn('play', L('Play again'))}${btn('deaf', L('I hear nothing'))}${btn('ok', L('I can hear every word'), 'go')}</div>`);
     $('w-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
-    Sound.say('i_Orla').catch(() => {});
-    while ((await tap()).v === 'play') { Sound.stop(); Sound.say('i_Orla').catch(() => {}); }
+    const hello = () => { Sound.stop(); Sound.say('i_Orla', true).catch(() => {}); }; Ears.sure = true; hello();
+    for (let v; (v = (await tap()).v) !== 'ok';) { if (v === 'deaf') { Sound.stop(); await live(Ears.help()); } hello(); }
     st.welcomed = true; save();
   }
   // From choosing a player to being on the island. `known` skips the list.
@@ -350,5 +386,5 @@ const Game = (() => {
     World.init($('c')); World.onframe = place; setup(); let c = ''; try { c = localStorage.getItem(LOOK) || ''; } catch (e) { /* first visit */ } look(c); World.go('title'); title();
     addEventListener('resize', () => { if (Game.where === 'hub' && panel.hidden && check.hidden) hub(); else aim(); });
   }
-  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, look, looks, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, gains, slipped, hub, visit, shop, finish, maxTurns, SPOTS, SHOP, why, plan, speak, change, boot, panel, check, $, where: 'title' });
+  return Object.assign(G, { st, C, aim, VILLAGER, ICON, Sound, Voice, save, refill, copyCode, look, looks, rec, run, live, sleep, tap, draw, ask, begin, top, btn, unsure, face, ear, gains, slipped, hub, visit, shop, finish, maxTurns, SPOTS, SHOP, why, plan, speak, change, boot, panel, check, $, where: 'title' });
 })();

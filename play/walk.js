@@ -2,7 +2,7 @@
 // There are two kinds of helper. The owl is the computer: it gives hints, and where the page has Claude it also understands
 // answers in the player's own words. The other helper is a person next to the player, who gets a page with the answers.
 const Walk = (() => {
-  const { C, st, Voice, Sound, live, sleep, tap, draw, ask, top, btn, unsure, face, save, panel, $, VILLAGER, ICON } = Game;
+  const { C, st, Voice, Sound, live, sleep, tap, draw, ask, top, btn, unsure, face, save, panel, $, VILLAGER } = Game;
   const MAX = 6, nm = (id) => Lang.name(id), now = () => C.dayKey(new Date()), mix = (l) => C.shuffle(l);
   let mind = null; // Claude, if this page may ask it
 
@@ -107,7 +107,8 @@ const Walk = (() => {
       const v = await turn(top(title, false) + it.head + (it.person ? '' : `<p>${it.ask}</p>`) + (right && it.person ? '' : `<p class="${right ? 'yes' : how === null || together ? 'tell' : 'no'}">${it.right}</p>`) + owl(it.clue, right ? 'yay' : 'hi')
         + `<p>${right ? '' : L(together ? 'Say the answer together, once more.' : 'Say the answer aloud once, together with the hint.')} ${again ? '' : right ? L('This one comes back in {0}.', days) : L('This one comes back at the end of the walk.')}</p><div class="row">${btn('ok', L('Next'), 'go')}${it.tale && !right ? btn('tale', L('Hear it again')) : ''}</div>`);
       if (v === 'ok') return;
-      page(top(it.tale.title, false) + `<div class="ear">${ICON.ear}<span>${L('Listen')}</span></div>${st.captions ? it.tale.say.map(([, x]) => `<p>${x}</p>`).join('') : ''}`); await sleep(400); await Sound.tale(it.tale.id);
+      const words = it.tale.say.map(([, x]) => `<p>${x}</p>`).join(''); page(top(it.tale.title, false) + Game.ear(L('Listen')) + (Sound.words ? words : '')); await sleep(400); await Sound.tale(it.tale.id);
+      if (Sound.off) await turn(top(it.tale.title, false) + words + `<div class="row">${btn('ok', L('I have read it'), 'go')}</div>`);
     }
   }
 

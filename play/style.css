@@ -284,7 +284,7 @@ input[type=text], input[type=time] { font: 600 22px/1.3 var(--text); width: 100%
 .slip { display: grid; gap: 10px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 16px; padding: 14px 18px; } .slip b { display: block; color: var(--ember); } .slip p + p b { color: var(--cyan); }
 /* My plan: today's steps from top to bottom. The next one is the bright one, with the arrow */
 .when b { display: block; font-size: 22px; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .steps li { display: flex; gap: 10px; align-items: center; } .steps li > button { flex: 1; }
+.way3 { --w: min(150px, 38vw); margin-block: -8px; } .flip { scale: -1 1; } .card3.help .with { align-items: center; }
 [dir=rtl] .steps .point.side { scale: -1 1; }
 .step { display: flex; align-items: center; gap: 16px; text-align: start; min-height: 72px; } .steps li.step { gap: 16px; } li.step { border: 1.5px solid var(--line); border-radius: 16px; padding: 13px 20px; min-height: 60px; }
 .step > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 800 25px/1 var(--head); border: 2px solid var(--edge2); } .step.go > i { border-color: var(--go-ink); }
@@ -458,10 +458,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
 .art.hero { --w: min(190px, 26vh); align-self: center; margin-block: -6px; } .with { display: flex; align-items: center; gap: 14px; } .with > :not(.art) { flex: 1; }
 
 /* Buttons: keys with a lower edge */
-:is(#panel, #places, #tags, #hud, #tour) button:not(.link, .card, .spot) { background-image: linear-gradient(170deg, var(--shine), #0000 58%); box-shadow: 0 4px 0 var(--lip), 0 9px 16px -5px var(--drop); margin-bottom: 4px; transition: translate .14s var(--ease-out), box-shadow .14s var(--ease-out), background-color .12s, border-color .12s; }
-:is(#panel, #places, #tags, #hud, #tour) button.go { --lip: var(--lip-go); background-image: linear-gradient(170deg, #ffffff, #ffffff00 60%); } .bright :is(#panel, #places, #tour) button.go { background-image: linear-gradient(170deg, #fff3b0, #ffd21f00 60%); }
-:is(#panel, #places, #tags, #hud, #tour) button:not(.link, .card, .spot):active:not(:disabled) { transform: none; translate: 0 4px; box-shadow: 0 0 0 var(--lip), 0 2px 5px -2px var(--drop); }
-:is(#panel, #places, #tags, #hud, #tour) button:not(.link, .card, .spot):disabled { box-shadow: none; background-image: none; }
+:is(#panel, #places, #tags, #hud, #tour, #ears) button:not(.link, .card, .spot) { background-image: linear-gradient(170deg, var(--shine), #0000 58%); box-shadow: 0 4px 0 var(--lip), 0 9px 16px -5px var(--drop); margin-bottom: 4px; transition: translate .14s var(--ease-out), box-shadow .14s var(--ease-out), background-color .12s, border-color .12s; }
+:is(#panel, #places, #tags, #hud, #tour, #ears) button.go { --lip: var(--lip-go); background-image: linear-gradient(170deg, #ffffff, #ffffff00 60%); } .bright :is(#panel, #places, #tour, #ears) button.go { background-image: linear-gradient(170deg, #fff3b0, #ffd21f00 60%); }
+:is(#panel, #places, #tags, #hud, #tour, #ears) button:not(.link, .card, .spot):active:not(:disabled) { transform: none; translate: 0 4px; box-shadow: 0 0 0 var(--lip), 0 2px 5px -2px var(--drop); }
+:is(#panel, #places, #tags, #hud, #tour, #ears) button:not(.link, .card, .spot):disabled { box-shadow: none; background-image: none; }
 #lamps button, #panel.title .tabs button { margin-bottom: 0; }
 button.go::after { box-shadow: inset 0 1px 0 #ffffff40, 0 2px 5px #0006; }
 button[aria-pressed=true]:not(.link) { --lip: var(--cyan) !important; }
@@ -524,5 +524,14 @@ button[aria-pressed=true]:not(.link) { --lip: var(--cyan) !important; }
 @media (max-height: 520px) and (min-width: 561px) and (max-width: 780px) { #panel:has(> .look) { width: 100vw; border-radius: 0; } #places { width: 60vw; gap: 5px; padding-block: 5px; } #hud { right: 60vw; } #hud div { width: calc(40vw - 20px); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #hud button { padding: 5px 6px; } #hud > span { padding-inline: 9px; } #places button:not(.link, .card, .spot) { padding-block: 3px; } #places .lead .nextup b { font-size: 18px; } #places .lead .mine { font-size: 17px; padding-inline: 9px; } #places .lead .nextup .art { --w: 46px; } #places .lead .nextup { padding-inline: 8px 52px; } }
 @media (max-width: 380px) { .nextup .art { --w: 62px; } .pick .art { --w: 56px; } #hud > span { padding: 5px 9px; gap: 4px; } #hud .sign { width: 20px; height: 20px; } }
 @media (max-width: 340px) and (min-height: 521px) { .nextup .art { display: none; } #places .lead .nextup { padding-inline: 14px 54px; } .lv .lamp { width: 12px; height: 16px; } #hud button { padding-inline: 6px; font-size: 15px; } #hud { gap: 6px 5px; } #hud > span { padding-inline: 7px; font-size: 16px; } #places { max-height: calc(100% - 116px); } #places button { padding-inline: 9px; } }
+/* The sound is gone: one page on top of everything, with one thing to do */
+#ears { position: fixed; inset: 0; z-index: 40; overflow-y: auto; display: grid; padding: 14px; background: #000000b8; outline: none; } #ears[hidden] { display: none; }
+.card3 { margin: auto; width: min(560px, 100%); background: var(--panel); color: var(--ink); border: 1.5px solid var(--line); border-radius: 24px; padding: 22px; display: grid; gap: 15px; animation: rise-in .3s var(--ease-out) backwards; }
+.card3 h2 { font-size: clamp(28px, 7.4vw, 38px); } .card3 p { font-size: 21px; } .card3 .small { font-size: 18px; } .card3 .with .sign { width: 74px; height: 74px; flex: none; } .card3 .point { justify-self: center; margin-bottom: -8px; } .card3 .row { align-items: stretch; } .card3 .row button { flex: 1 1 auto; } .card3 .row .go { flex-basis: 100%; }
+.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 12px; } .steps li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; gap: 2px 12px; align-items: start; font-size: 19px; line-height: 1.4; } .steps li::before { content: counter(s); grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font: 700 20px/1 var(--text); } .steps b { font-size: 21px; } .steps span { grid-column: 2; color: var(--soft); }
+.nosound { align-self: center; min-height: 48px; padding-inline: 14px; margin-block: -8px; } .hear { display: grid; justify-items: center; gap: 12px; }
+@media (max-height: 640px) { .card3.help { padding: 14px 18px; gap: 9px; } .card3.help p:not(.small) { font-size: 19px; line-height: 1.35; } .card3.help .way3 { --w: 104px; margin-block: -14px; } }
+@media (max-height: 520px) { .hear { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; } .hear .nosound { margin-block: 0; } .card3 { padding: 14px 18px; gap: 10px; width: min(760px, 100%); } .card3 .point { display: none; } .card3 .row .go { flex-basis: auto; } }
+
 /* Fewer movements for those who ask their device for that: pictures stand still, and pages are simply there */
-@media (prefers-reduced-motion: reduce) { .point, .lamp, .lamp::before, .lamp::after, .art, .sign, .sign::after, #panel[data-new], #panel[data-new] *, #places .lead .nextup, #tour .card2 { animation: none !important; } .lamp.new::after { opacity: 0; } .ln, .ball, .fill, :is(.way, .rail, .bar) i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .point, .lamp, .lamp::before, .lamp::after, .art, .sign, .sign::after, #panel[data-new], #panel[data-new] *, #places .lead .nextup, #tour .card2, .card3 { animation: none !important; } .lamp.new::after { opacity: 0; } .ln, .ball, .fill, :is(.way, .rail, .bar) i { transition: none; } }

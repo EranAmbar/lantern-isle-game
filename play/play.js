@@ -223,16 +223,7 @@ const Play = (() => {
       const p = st.pending[0], t = Lang.tales.find((x) => x.id === p.id);
       if (st.lastPlace === 'inn') await busy(8, L('The innkeeper needs a hand before the questions.'));
       // Telling it back comes first, before the questions can give anything away.
-      let told = null, self = false; const facts = Lang.facts[t.id];
-      if (Voice.on || st.speak) {
-        const head = `<h2>${t.title}</h2><p>${L(t.kind === 'story' ? 'Tell the story back in your own words.' : 'Tell what they said back in your own words.')} ${L('Any order is fine: names, places, numbers, colors, whatever you remember.')}</p>`;
-        // Without dictation (phones, Safari, Firefox) the player still tells it aloud, then ticks what they said.
-        if (!Voice.on) {
-          if ((await ask(head + `<p>${L('Say it out loud, to yourself or to someone with you.')}</p><div class="stackup">${btn('told', L('I told it aloud<span>You will tick what you said. 1 coin for every detail.</span>'), 'go')}${btn('skip', L('Go straight to the questions'))}</div>`)) === 'told') { told = facts.map(() => false); self = true; }
-        } else if ((await ask(head + `<div class="stackup">${Voice.mic(L('Tell it aloud<span>1 coin for every detail.</span>'))}${btn('skip', L('Go straight to the questions'))}</div>`)) === 'mic') {
-          const words = await Voice.hear(head, false, L('Go to the questions')); if (words !== null) { told = C.heardFacts(words, facts, Lang.code); await ask('<h2>' + L('Thank you') + '</h2><p>' + L('Now four questions. After that you will see which details you told.') + '</p>' + btn('ok', L('Go on'), 'go')); }
-        }
-      }
+      const facts = Lang.facts[t.id], tale = await Tell.back(t, facts); let told = 0;
       let hits = 0;
       for (let i = 0; i < t.q.length; i++) {
         const [q, right, ...wrong] = t.q[i]; Game.expect = right;
@@ -243,20 +234,14 @@ const Play = (() => {
       }
       Walk.told(t.id);
       if (p.mode !== 'both') rec(p.mode === 'heard' ? 'taleHeard' : 'taleRead', hits, t.q.length);
-      if (told) {
-        for (let v; v !== 'ok';) {
-          const n = told.filter(Boolean).length;
-          v = await ask(`<h2>${L('You told {0} of {1} details', n, facts.length)}</h2><p>${L(self ? 'Tap every detail you said.' : 'If you said something and it was missed, tap it to add it.')}</p><div class="facts">${facts.map(([f], i) => btn(i, f, told[i] ? 'got' : '', told[i] ? 'disabled' : '')).join('')}</div>` + btn('ok', L('Done'), 'go'), 'wide');
-          if (v !== 'ok') told[+v] = true;
-        }
-        const n = told.filter(Boolean).length; if (!self) rec('taleTold', n, facts.length); st.coins += n; st.earned += n;
-      }
+      if (tale) { told = await Tell.score(t, facts, tale); st.coins += told; st.earned += told; }
       st.coins += hits * 3; st.earned += hits * 3; st.pending.shift(); st.lastPlace = '';
       const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)), g = Levels.add('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100), got.record); save(); g.chime();
-      await ask(top(t.title, false) + g.html + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${hits * 3 + (told ? told.filter(Boolean).length : 0)}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}` + btn('ok', L('Go on'), 'go')); await Levels.cheer(g);
+      await ask(top(t.title, false) + g.html + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${hits * 3 + told}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}` + btn('ok', L('Go on'), 'go')); await Levels.cheer(g);
     }
     const morning = 1 + (st.built.includes('library') ? 1 : 0), left = 8 - st.built.length;
-    const v = await ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${st.coins}</b></li>${st.shone ? `<li><span>${L('Lanterns lit today')}</span><b>${st.shone}</b></li>` : ''}${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${L('This is a good place to stop for today. Your island is saved.')}</p>${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}</div>`);
+    const over = () => ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${st.coins}</b></li>${st.shone ? `<li><span>${L('Lanterns lit today')}</span><b>${st.shone}</b></li>` : ''}${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${L('This is a good place to stop for today. Your island is saved.')}</p>${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}${st.reminded ? '' : btn('remind', `${L('Remind me to play')}<span>${L('Your own calendar rings at a time you choose.')}</span>`)}</div>`);
+    let v; while ((v = await over()) === 'remind') await Remind.show();
     if (v === 'next') dawn();
     Game.hub();
   }

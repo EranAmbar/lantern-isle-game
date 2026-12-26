@@ -360,6 +360,7 @@
     // Of each thing to remember, the copy that saw it last is right.
     out.keep = Object.assign({}, y.keep, x.keep); Object.entries(y.keep || {}).forEach(([k, v]) => { if (v[1] > out.keep[k][1]) out.keep[k] = v; });
     out.kept = join(x.kept || [], y.kept || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+    out.tellings = join(x.tellings || [], y.tellings || [], (e) => JSON.stringify(e)).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
     out.met = [...new Set([...(x.met || []), ...(y.met || [])])]; out.faces = [...new Set([...(x.faces || []), ...(y.faces || [])])]; out.built = [...new Set([...(x.built || []), ...(y.built || [])])];
     return out;
   }
@@ -416,9 +417,36 @@
     } catch (e) { return null; }
   }
 
+  // How rich a telling was, in lanterns from 0 to 5, and its place among the player's own earlier ones.
+  const telling = (list, share) => ({ lamps: share <= 0 ? 0 : 1 + [0.2, 0.45, 0.65, 0.85].filter((x) => share >= x).length, place: 1 + list.filter((e) => e[2] > share + 0.005).length, of: list.length + 1 });
+
+  // ---------- Reminders ----------
+  // The first day a reminder rings: today if the time is still ahead, and on one of the chosen days (0 is Sunday).
+  function firstDay(today, clock, time, on) {
+    for (let i = time > clock ? 0 : 1; ; i++) {
+      const day = addDays(today, i), [y, m, d] = day.split('-').map(Number); if (!on || on.includes(new Date(y, m - 1, d).getDay())) return day;
+    }
+  }
+  const rule = (e) => (e.once ? '' : e.on ? 'RRULE:FREQ=WEEKLY;BYDAY=' + e.on.map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',') : 'RRULE:FREQ=DAILY');
+  // Without a time zone, so it rings at that hour wherever the phone is.
+  const span = (e) => {
+    const [y, m, d] = e.day.split('-').map(Number), [h, n] = e.time.split(':').map(Number);
+    return [0, 15].map((more) => { const t = new Date(y, m - 1, d, h, n + more); return dayKey(t).replace(/-/g, '') + 'T' + two(t.getHours()) + two(t.getMinutes()) + '00'; });
+  };
+  const body = (e) => [e.text, e.url].filter(Boolean).join('\n');
+  // A calendar file (RFC 5545). Long lines are folded at 75 bytes, never inside a letter.
+  function calendar(e) {
+    const [from, to] = span(e), safe = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n'), size = (c) => new TextEncoder().encode(c).length;
+    const fold = (line) => { let out = '', n = 0; for (const c of line) { if (n + size(c) > 74) { out += '\r\n '; n = 1; } out += c; n += size(c); } return out; };
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lantern Isle//Reminders//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${e.uid}-${from}@lantern-isle`,
+      'DTSTAMP:' + e.stamp.toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + from, 'DTEND:' + to, rule(e), 'SUMMARY:' + safe(e.title), 'DESCRIPTION:' + safe(body(e)), e.url ? 'URL:' + e.url : '', 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + safe(e.title), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).map(fold).join('\r\n') + '\r\n';
+  }
+  const googleLink = (e) => 'https://calendar.google.com/calendar/render?action=TEMPLATE' + Object.entries({ text: e.title, dates: span(e).join('/'), details: body(e), recur: rule(e) }).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
     schedule, baseline, verdicts, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
-    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, inAge, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips };
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, inAge, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, calendar, googleLink };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

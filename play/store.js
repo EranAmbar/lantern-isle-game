@@ -5,7 +5,7 @@
 // Wherever that is, a copy also stays in this browser, so a lost connection loses nothing.
 const Store = (() => {
   // These names stay the same in every version. A changed name would leave people's games behind.
-  const OLD = 'lantern-isle-v1', BUILD = '2026-12-25 d', before = (id) => OLD + ':' + id + ':before', WHO = 'lantern-isle-who', LIST = 'lantern-isle-players', copy = (id) => OLD + ':' + id;
+  const OLD = 'lantern-isle-v1', BUILD = '2026-12-25 e', before = (id) => OLD + ':' + id + ':before', WHO = 'lantern-isle-who', LIST = 'lantern-isle-players', copy = (id) => OLD + ':' + id;
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const drop = (k) => { try { localStorage.removeItem(k); } catch (e) { /* nothing to remove */ } };

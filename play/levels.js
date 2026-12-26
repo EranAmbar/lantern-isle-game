@@ -8,7 +8,7 @@ const Levels = (() => {
   const lamp = (cls, style) => `<svg class="${cls}" ${style || ''} viewBox="0 0 40 58" aria-hidden="true"><path class="cord" d="M20 0v10"/><path class="cap" d="M12 10h16v5H12zM13 46h14v4H13z"/><path class="glass" d="M10 15h20q9 15 0 31H10q-9-16 0-31z"/><path class="fire" d="M20 22q8 9 5 15-2 4-5 4t-5-4q-3-6 5-15z"/></svg>`;
 
   // The row of five lanterns. The last `fresh` of the lit ones light up one after the other.
-  const row = (lit, fresh) => `<div class="string" role="img" aria-label="${L('{0} of {1} lanterns lit', lit, C.STRING)}">${Array.from({ length: C.STRING }, (_, i) => lamp(i < lit ? (i >= lit - fresh ? 'on new' : 'on') : '', `style="--i:${i - (lit - fresh)}"`)).join('')}</div>`;
+  const row = (lit, fresh, of = C.STRING) => `<div class="string" role="img" aria-label="${L('{0} of {1} lanterns lit', lit, of)}">${Array.from({ length: of }, (_, i) => lamp(i < lit ? (i >= lit - fresh ? 'on new' : 'on') : '', `style="--i:${i - (lit - fresh)}"`)).join('')}</div>`;
   const toNext = (g) => L('{0} until level {1}', Lang.count(C.STRING - g.lit, 'lantern'), g.level + 1);
 
   // On the island: a small line under the name of each place.

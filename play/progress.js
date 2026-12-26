@@ -102,6 +102,7 @@ const Progress = (() => {
   function knowView() {
     const src = (...l) => ' ' + l.map(([u, t]) => link(u, t)).join(', '), li = (b, t, s) => `<li><b>${b}</b><span>${t}${s || ''}</span></li>`, list = (l) => `<ul class="plain">${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
     return `<h3>${L('What this game can and cannot do')}</h3><p>${L('It gives you practice, and it shows you over time how your own memory is doing. It cannot detect dementia or prevent it. No game has been proven to do that.')}${src([NIA, L('US National Institute on Aging')])}</p>
+      <hr><h3>${L('Why each game helps')}</h3><p>${L('What each game practices, what studies found, and what they did not show.')}</p>${Why.list()}
       <hr><h3>${L('What helps you remember')}</h3><ul class="tips free">`
       + li(L('Recall it again after a break'), L('This is why the walk asks again after a day, 3 days, a week and longer. In a study of 50 people with mild memory impairment, practice like this helped them recall more words.'), src([PMC + '5461696/', L('Study')]))
       + li(L('Do it with someone'), L('In studies of people with mild memory impairment, computer training guided by a professional did more than training alone. A person next to you is not the same as a professional, but company, fewer distractions and a hint at the right moment are part of it.'), src([PMC + '10764827/', L('35 studies together')]))
@@ -147,6 +148,7 @@ const Progress = (() => {
       let { v } = await tap(); while (v === 'claude') { consult(); ({ v } = await tap()); }
       if (v === 'light') { view = 'check'; return Checkup.start(); }
       if (v === 'walk') return Walk.start();
+      if (v.startsWith('why-')) { await Why.show(v.slice(4)); continue; }
       if (v.startsWith('age-')) { asking = v === 'age-ask'; if (!asking) { st.age = v.slice(4); Game.save(); } keep = '.ages'; continue; }
       if (v === 'ex') view = 'example'; if (v.startsWith('to-')) view = v.slice(3);
     }

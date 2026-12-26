@@ -7,7 +7,7 @@ const Game = (() => {
   // ---------- Saved progress ----------
   const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], faces: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3, looks: 2 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
-    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', age: '', born: Date.now(), at: 0 });
+    lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', remind: '', reminded: '', tellings: [], age: '', born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
   const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, C.upgrade(o || {}, fresh())); };
@@ -50,13 +50,13 @@ const Game = (() => {
     aim();
     panel.focus({ preventScroll: true });
   }
-  const ask = async (html, cls) => { draw(html, cls); return (await tap()).v; };
+  const ask = async (html, cls, then) => { draw(html, cls); if (then) then(); return (await tap()).v; };
   const top = (title, leave) => `<div class="top"><h2>${title}</h2>${leave === false ? '' : `<button class="link" data-leave>${L('Leave')}</button>`}</div>`;
   const btn = (v, label, cls, more) => `<button data-v="${v}" class="${cls || ''}" ${more || ''}>${label}</button>`;
   // Offered next to every memory question, so nobody has to guess.
   const unsure = (label, cls) => btn(C.UNSURE, label || L('I don’t remember'), 'unsure ' + (cls || ''));
-  // The first screen of a place. "Show me how" plays its demo and comes back here.
-  const begin = async (html) => { for (;;) { const v = await ask(html + btn('demo', L('Show me how'), 'how')); if (v !== 'demo') return v; await Demo.show(Game.where); } };
+  // The first screen of a place. "Show me how" plays its demo, "Why this helps" tells what studies found, and both come back here.
+  const begin = async (html) => { for (;;) { const v = await ask(html + `<div class="row about">${btn('demo', L('Show me how'), 'how')}${btn('why', L('Why this helps'), 'how')}</div>`); if (v === 'demo') await Demo.show(Game.where); else if (v === 'why') await Why.show(Game.where); else return v; } };
   const face = (id) => Film.face(id);
 
   // ---------- Pictures ----------
@@ -92,6 +92,8 @@ const Game = (() => {
       async file(n) { const r = await fetch(Lang.sound(n)); if (!r.ok) throw new Error('sound ' + n); const b = await r.arrayBuffer(); return new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)); },
       wake() { if (ctx && ctx.state !== 'running') ctx.resume(); },
       volume(v) { st.vol = v; if (out) out.gain.value = v * v * 1.7; },
+      // An iPhone keeps the microphone closed while the page only plays sound.
+      mic(open) { if (navigator.audioSession) try { navigator.audioSession.type = open ? 'play-and-record' : 'playback'; } catch (e) { /* the phone decides */ } },
       stop() { on.forEach((n) => { try { n.stop(); } catch (e) { /* already over */ } }); on = []; },
       play(buf, at, from, len) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
       async say(id) { const m = Lang.voice[id], all = words[Lang.code]; if (!S.ready || !m || !all) return sleep(600); document.body.classList.toggle('speaking', id[0] === 'o' || id[0] === 'i'); S.play(all, ctx.currentTime + 0.05, Math.max(0, m[0] - 0.05), m[1] + 0.12); try { await sleep(m[1] * 1000 + 180); } finally { document.body.classList.remove('speaking'); } },
@@ -125,11 +127,11 @@ const Game = (() => {
         if (!d) return;
         d.onPartial((e) => { part = e.text; wake(); });
         d.onFinal((e) => { text += e.text; part = ''; wake('final'); });
-        d.onState((e) => { state = e.state; if (e.state === 'idle' && WHY[e.reason]) err = e.reason; wake('state'); });
+        d.onState((e) => { state = e.state; if (state === 'idle') Sound.mic(false); if (e.state === 'idle' && WHY[e.reason]) err = e.reason; wake('state'); });
       },
       start(more) {
-        if (!d) return; Sound.stop(); if (!more) text = ''; part = ''; err = null; state = 'starting';
-        d.start({ language: Lang.code }).catch((e) => { err = (e && e.code) || 'upstream_error'; if (err === 'not_granted') off = true; if (err === 'unavailable') deaf[Lang.code] = true; state = 'idle'; wake('state'); });
+        if (!d) return; Sound.stop(); Sound.mic(true); if (!more) text = ''; part = ''; err = null; state = 'starting';
+        d.start({ language: Lang.code }).catch((e) => { err = (e && e.code) || 'upstream_error'; if (err === 'not_granted') off = true; if (err === 'unavailable') deaf[Lang.code] = true; state = 'idle'; Sound.mic(false); wake('state'); });
       },
       async stop() { try { await Promise.race([d.stop(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* keep what we have */ } return said(); },
       cancel() { wake = () => {}; if (d && state !== 'idle') d.stop().catch(() => {}); },
@@ -267,9 +269,10 @@ const Game = (() => {
     draw(top(L('Settings')) + `<p>${L('You are playing as {0}.', `<b>${esc(Store.who.name)}</b>`)}</p><div class="row">${btn('switch', L('Switch player'))}${Store.kind === 'home' ? btn('pin', L('Set or remove a PIN')) : ''}${btn('how', L('How to play'))}</div>
       <h3>${L('Language')}</h3>${langs('s-lang')}
       <h3>${L('Colors')}</h3>${looks()}<p class="small">${L('The check-up looks the same in both, so results can be compared.')}</p>
+      <h3>${L('Reminders')}</h3><p>${L('Your calendar can remind you to play, and tell you when the next check-up opens.')}</p><div class="row">${btn('remind', L('Set a reminder'))}</div>
       <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div>${btn('test', L('Play a voice'))}</div>
       <label class="tick" for="s-cap"><input type="checkbox" id="s-cap" ${st.captions ? 'checked' : ''}><span>${L('Show spoken words on screen')}</span></label><p class="small">${L('Use this if voices are hard to hear. Stories and names you heard with words on screen are not counted as heard.')}</p>
-      ${Voice.has ? `<label class="tick" for="s-speak"><input type="checkbox" id="s-speak" ${st.speak ? 'checked' : ''}><span>${L('Let me answer by speaking')}</span></label><p class="small">${L('Claude’s dictation service turns your voice into text. The game saves only your score, not your words. The Lighthouse check-up always uses taps, so a misheard word cannot lower your result.')}</p>` : `<p class="small">${L('The microphone is not available here, but you can still tell each story aloud in the evening and tick what you said.')}</p>`}
+      ${Voice.has ? `<label class="tick" for="s-speak"><input type="checkbox" id="s-speak" ${st.speak ? 'checked' : ''}><span>${L('Let me answer by speaking')}</span></label><p class="small">${L('Claude’s dictation service turns your voice into text. The game saves only your score, not your words. The Lighthouse check-up always uses taps, so a misheard word cannot lower your result.')}</p>` : `<p class="small">${L('In the evening you can tell a story aloud. This device writes down what you say, and the game counts the details. Everywhere else you answer by tapping.')}</p>`}
       <h3>${L('Family')}</h3>${Family.ticks()}
       <h3>${L('Backup')}</h3><p>${L(WHERE[Store.kind])}</p>${bad ? `<p class="no">${L(!Store.stored ? 'This browser is not letting the game save. Copy a backup code before you close the page.' : 'The last save did not get through. It is kept on this device and will be sent again.')}</p>` : ''}<div class="row">${btn('copy', L('Copy a backup code'))}</div>
       <label for="s-code">${L('Restore from a code')}<textarea id="s-code" spellcheck="false" dir="ltr"></textarea></label><div class="row">${btn('restore', L('Restore'))}${btn('wipe', L('Start over'))}${btn('remove', L('Remove this player'))}</div><p id="s-msg" role="status">${note || ''}</p><p class="small">${L('The English voices were made with Kokoro (Apache 2.0). The Hebrew voices were made with BlueTTS, from the LibriTTS-R recordings (CC BY 4.0).')}</p><p class="small">${L('The villagers’ faces were made by a computer. None of them is a real person. They come from {0} by Pot and Carstensen (2025), {1}. The background was changed.', '<a href="https://osf.io/vfn5c" target="_blank" rel="noopener">GIRAF</a>', '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>')}</p>`, 'wide');
@@ -286,11 +289,12 @@ const Game = (() => {
       if (v.startsWith('look-')) { st.look = v.slice(5); look(st.look); save(); return settings(); }
       if (v === 'switch') return change();
       if (v === 'how') return Demo.list();
+      if (v === 'remind') { await Remind.show(); return settings(); }
       if (v === 'pin') { const code = (await ask(top(L('PIN')) + `<div class="stackup">${btn('yes', L('Choose a PIN'), 'go')}${btn('no', L('Play without a PIN'))}</div>`)) === 'yes' ? await Family.newPin() : ''; if (code === null) return settings(); try { await Store.pin(code); return settings(L(code ? 'Your PIN is set.' : 'There is no PIN now.')); } catch (e) { return settings(Family.trouble(e)); } }
       if (v === 'test') await Sound.say('i_Orla');
       if (v === 'copy') { if (await copyCode()) msg(L('Copied. Paste it somewhere safe, such as an email to yourself.')); else { $('s-code').value = C.pack(st); $('s-code').select(); msg(L('Copy the code from the box above.')); } }
       if (v === 'restore') { const o = C.unpack($('s-code').value); if (!o) msg(L('That code does not work. Check that you pasted all of it.')); else { refill(Object.assign(o, { born: Date.now(), lang: Lang.code })); save(); setup(); return hub(L('Welcome back. Your progress is restored.')); } }
-      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
+      if (v === 'wipe' && twice(v, el, L('Yes, erase everything'), L('This erases your island, your points and all check-up results.'))) { refill({ welcomed: true, lang: Lang.code, look: st.look, age: st.age, remind: st.remind, reminded: st.reminded, share: st.share, shareCheck: st.shareCheck }); Store.forget(); save(); setup(); return hub(); }
       if (v === 'remove' && twice(v, el, L('Yes, remove {0}', Store.who.name), L('This removes the player from the list, with the island, points and check-up results.'))) { try { await Store.remove(); return enter(); } catch (e) { msg(Family.trouble(e)); } }
     }
   }

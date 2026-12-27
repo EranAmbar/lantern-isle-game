@@ -65,7 +65,7 @@ const Demo = (() => {
         async go(d) { await d.wait(500); await d.hear(() => Sound.digits([3, 8, 5])); await d.wait(500); let t = ''; for (const n of [3, 8, 5]) { await d.press(n, 'got', () => { t += n + ' '; d.box.querySelector('.typed').textContent = t; }); await d.wait(150); d.off(n, 'got'); } } },
       { say: L('Squares light up one at a time. Tap them in the same order.'), html: `<div class="board">${SPOT.map(([x, y], i) => `<button data-d="${i}" style="left:${x}%;top:${y}%"></button>`).join('')}</div>`,
         async go(d) { await d.wait(500); for (const i of [3, 1, 4]) { d.on(i, 'lit'); await d.wait(700); d.off(i, 'lit'); await d.wait(300); } await d.wait(400); for (const i of [3, 1, 4]) { await d.press(i, 'lit'); d.off(i, 'lit'); } } },
-      { say: L('You meet new people, and later choose their names. If you do not remember, say so. Please do not guess.'), html: `<div class="face">${Faces.portrait(VILLAGER.Emil)}</div>` + picks([['x', nm('Otis')], ['y', nm('Emil')], ['z', nm('Arlo')]]) + no(),
+      { say: L('You meet new people, and later choose their names. If you do not remember, say so. Please do not guess.'), html: `<div class="face">${Film.photo('Emil')}</div>` + picks([['x', nm('Otis')], ['y', nm('Emil')], ['z', nm('Arlo')]]) + no(),
         async go(d) { await d.wait(500); await d.press('no', 'got'); } },
     ],
   };
@@ -101,7 +101,7 @@ const Demo = (() => {
   async function list() {
     for (;;) {
       const open = Game.SPOTS.filter(([k]) => Game.C.opened(st, k));
-      const v = await ask(top(L('How to play')) + `<p>${L('Choose a place to see a short demo.')}</p><div class="stackup">${btn('tour', `${L('A look around the island')}<span>${L('What each button is for')}</span>`)}${open.map(([k, n, sub]) => btn(k, `${L(n)}<span>${L(sub)}</span>`)).join('')}</div>`);
+      const v = await ask(top(L('How to play')) + `<p>${L('Choose a place to see a short demo.')}</p><div class="stackup scenes">${btn('tour', `${Film.art('mill')}<span><b>${L('A look around the island')}</b><small>${L('What each button is for')}</small></span>`)}${open.map(([k, n, sub]) => btn(k, `${Film.art(k)}<span><b>${L(n)}</b><small>${L(sub)}</small></span>`)).join('')}</div>`);
       if (v === 'tour') { st.toured = 0; save(); return Game.hub(); }
       await show(v);
     }

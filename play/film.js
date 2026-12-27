@@ -1,12 +1,13 @@
 // Pictures: the villagers' portraits in people/ (see tools/portraits.py), the animals and market goods, filmed with tools/studio, in film/,
 // and the island's own buildings as small moving islands, with the arrow, the lanterns and the signs, in art/ (tools/studio/places.js).
-// If a picture does not load, the drawing from faces.js, animals.js or app.js takes its place.
+// If a picture does not load, it is asked for again until it comes. Nothing else ever takes its place, so the game looks the same all the time.
 const Film = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), at = (f) => 'film/' + f, ACROSS = 6;
   const pic = (n) => (Game.VILLAGER[n] ? `people/${n}.webp` : at(n + '.webp'));
   // Pictures in a grid: how many there are, and how long one round takes
   const CLIPS = { hi: [30, 1250], yay: [24, 1000], oops: [18, 750], turn: [24, 2400] };
-  const drawn = (n) => (Game.VILLAGER[n] ? Faces.portrait(Game.VILLAGER[n]) : Animals.names.includes(n) ? Animals.draw(n) : Game.ICON[n]);
+  // Asks for a picture again after a short wait that grows a little each time. The address changes, or the browser would not try again.
+  const retry = (img, src) => new Promise((r) => { const n = +(img.dataset.tries || 0) + 1; img.dataset.tries = n; img.style.opacity = 0; img.onload = () => { img.style.opacity = ''; }; setTimeout(() => { img.src = `${src}?again=${n}`; r(); }, Math.min(8000, 700 * n)); });
 
   const photo = (n) => `<img class="photo" src="${pic(n)}" alt="" draggable="false" data-film="${n}">`;
   // The bars move while the villager on the page speaks (see .speaking in style.css).
@@ -18,7 +19,7 @@ const Film = (() => {
     if (!reelEl) return; const n = reelEl.dataset.reel, [count, ms] = CLIPS[clip], rows = Math.ceil(count / ACROSS);
     let img = reelEl.querySelector(`img[data-clip="${clip}"]`);
     if (!img) { img = new Image(); img.dataset.clip = clip; img.alt = ''; img.draggable = false; img.style.width = ACROSS * 100 + '%'; img.src = at(`${n}-${clip}.webp`); }
-    try { await img.decode(); } catch (e) { if (!reelEl.querySelector('img')) reelEl.innerHTML = drawn(n); return; }
+    for (;;) try { await img.decode(); break; } catch (e) { if (!reelEl.isConnected) return; await retry(img, at(`${n}-${clip}.webp`)); }
     if (how !== 'ready') { [...reelEl.children].forEach((x) => { if (x !== img) x.remove(); }); }
     if (!img.isConnected) reelEl.append(img); if (how === 'ready') return;
     const spot = (i) => `translate(${-(i % ACROSS) * (100 / ACROSS)}%, ${-Math.floor(i / ACROSS) * (100 / rows)}%)`;
@@ -51,6 +52,6 @@ const Film = (() => {
   // Loads pictures ahead of time, so that a card shows its face the moment it is turned. Waits three seconds at most.
   const ready = (names) => Promise.race([Promise.all(names.map((n) => { const i = new Image(); i.src = pic(n); return i.decode().catch(() => {}); })), new Promise((r) => setTimeout(r, 3000))]);
 
-  addEventListener('error', (e) => { const n = e.target.dataset && e.target.dataset.film; if (n) e.target.outerHTML = drawn(n); }, true);
+  addEventListener('error', (e) => { const n = e.target.dataset && e.target.dataset.film; if (n && e.target.isConnected) retry(e.target, pic(n)); }, true);
   return { face, photo, reel, good, play, start, move, art, sign, ready, CLIPS };
 })();

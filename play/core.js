@@ -103,23 +103,31 @@
     ans: { step: (b) => Math.max(0.3, b * 0.2), better: -1 },
   };
   const ok = (x) => typeof x === 'number' && isFinite(x);
+  // The two sessions that make the start of a measure, and the ones after them. The first session is a warm-up.
+  // Until version 2026-12-26 b the check-up showed drawn faces. Realistic ones (`photos`) are another test, so someone who has done
+  // both gets a new start for this one measure, and only faces of the kind shown last are compared.
+  const sameFaces = (sessions) => { const l = sessions[sessions.length - 1]; return l ? sessions.filter((s) => !!s.photos === !!l.photos) : []; };
+  function parts(sessions, k) {
+    const all = sessions.slice(1), own = k === 'faces' ? sameFaces(all) : all, fresh = own.length < all.length;
+    return { start: fresh && own.length < 2 ? [] : own.slice(0, 2), later: fresh && own.length < 2 ? own : own.slice(2), fresh, begins: fresh && own.length < 3 };
+  }
   function baseline(sessions) {
     if (sessions.length < 3) return null;
     const out = { dev: sessions[2].dev };
     Object.keys(MEASURES).forEach((k) => {
-      const v = [sessions[1][k], sessions[2][k]].filter(ok);
+      const v = parts(sessions, k).start.map((s) => s[k]).filter(ok);
       out[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
     });
     return out;
   }
   function verdicts(sessions) {
-    const base = baseline(sessions), later = sessions.slice(3), out = {};
+    const base = baseline(sessions), out = {};
     if (!base) return null;
     Object.keys(MEASURES).forEach((k) => {
-      const m = MEASURES[k], b = base[k], last = later[later.length - 1], prev = later[later.length - 2];
+      const { later, begins } = parts(sessions, k), m = MEASURES[k], b = base[k], last = begins ? sessions[sessions.length - 1] : later[later.length - 1], prev = later[later.length - 2];
       const now = last && ok(last[k]) ? last[k] : null;
       const r = { base: b, now, verdict: 'none' };
-      out[k] = r;
+      out[k] = r; if (begins && now !== null) { r.verdict = 'start'; return; }
       if (!ok(b) || now === null) return;
       if (k === 'ans' && (last.dev !== base.dev || sessions[1].dev !== base.dev)) { r.verdict = 'device'; return; }
       const side = (s) => {
@@ -222,6 +230,22 @@
   }
   const heardUnsure = (text, lang) => (lang === 'he' ? /(^| )(לא (זוכר|זוכרת|זכור|יודע|יודעת|בטוח|בטוחה)|שכחתי|אין לי מושג)( |$)/ : /\b((dont|do not|cant|cannot) (really )?(remember|recall|know)|no idea|forgot|not sure)\b/).test(plain(text));
   const heardFacts = (text, facts, lang) => { const t = plain(text); return facts.map(([, p]) => !!t && (lang === 'he' ? inHebrew(t, p) : has(t, p))); };
+
+  // ---------- Who to meet in a check-up ----------
+  // Four women and four men, always with the same mix of ages, so that every check-up is as hard as the last one. People who have not been
+  // there for the longest time come first, and people who look less alike. `seen` are the pictures of earlier check-ups, oldest first.
+  const AGES8 = { w: 'ymmo', m: 'ymoo' };
+  function strangers(list, seen, r) {
+    const people = shuffle(list, r).map((x) => { const id = x.slice(0, 3); return { id, kind: x[3], ages: x.slice(5), last: Math.floor(seen.map((s) => s.slice(0, 3)).lastIndexOf(id) / 8) }; });
+    const orders = (l) => (l.length < 2 ? [l] : l.flatMap((x, i) => orders(l.filter((_, j) => j !== i)).map((o) => [x, ...o])));
+    const four = (sex) => {
+      const pool = people.filter((p) => p.id[0] === sex), out = [];
+      while (out.length < 4) { const first = Math.min(...pool.map((p) => p.last)), next = pool.filter((p) => p.last === first), p = next.find((x) => !out.some((o) => o.kind === x.kind)) || next[0]; out.push(p); pool.splice(pool.indexOf(p), 1); }
+      const cost = (o) => o.reduce((a, age, i) => a + (out[i].ages.includes(age) ? (seen.lastIndexOf(out[i].id + age) + 1) : 1e6), 0);
+      const best = shuffle(orders([...AGES8[sex]]), r).sort((a, b) => cost(a) - cost(b))[0]; return out.map((p, i) => p.id + best[i]);
+    };
+    return shuffle([...four('w'), ...four('m')], r);
+  }
 
   // ---------- Check-ups are kept apart by language: Hebrew number words are longer, so the same memory holds fewer ----------
   const mine = (sessions, lang) => sessions.filter((s) => (s.lang || 'en') === lang);
@@ -334,7 +358,7 @@
     const weeks = {}, best = {}, check = {}, now = weekOf(today);
     for (let i = 0; i < 8; i++) { const w = addDays(now, -7 * i), p = weekPoints(st.pts || {}, w); if (p.days) weeks[w] = [p.sum, p.days]; }
     [now, addDays(now, -7)].forEach((w) => { const end = addDays(w, 7), b = {}; (st.log || []).forEach(([d, k, , v]) => { if (d >= w && d < end) b[k] = Math.max(b[k] || 0, v); }); if (Object.keys(b).length) best[w] = b; });
-    if (st.shareCheck) ['en', 'he'].forEach((l) => { const s = mine(st.sessions, l), e = s[s.length - 1]; if (s.length > 1) check[l] = { heard: e.heard, seen: e.seen, hold: e.hold, faces: e.faces }; });
+    if (st.shareCheck) ['en', 'he'].forEach((l) => { const s = mine(st.sessions, l), e = s[s.length - 1]; if (s.length > 1) check[l] = Object.assign({ heard: e.heard, seen: e.seen, hold: e.hold, faces: e.faces }, e.photos ? { photos: 1 } : {}); });
     return { weeks, best, check };
   }
   // Who did best in each place this week. A tie names everyone in it.
@@ -502,9 +526,9 @@
   // The start test and the end test of a plan. The start is the average of the two check-ups before it, or of the baseline if the plan began with it.
   // The end is the first check-up in the plan's last week or after it. A change counts only if it is larger than the ups and downs of a test.
   function tests(st, lang, p) {
-    const list = mine(st.sessions, lang), old = list.filter((s, i) => s.date < p.on || (i > 2 && s.date === p.on)), first = old.length > 2 ? old.slice(1).slice(-2) : list.slice(1, 3), end = list.slice(3).find((s) => s.date > p.on && s.date >= addDays(p.to, -6)) || null, ready = list.length > 2;
+    const list = mine(st.sessions, lang), old = list.filter((s, i) => s.date < p.on || (i > 2 && s.date === p.on)), first = old.length > 2 ? old.slice(1).slice(-2) : list.slice(1, 3), end = list.slice(3).find((s) => s.date > p.on && s.date >= addDays(p.to, -6)) || null, ready = list.length > 2, kind = end || first[first.length - 1];
     const rows = Object.keys(MEASURES).map((k) => {
-      const v = first.filter((s) => k !== 'ans' || !end || s.dev === end.dev).map((s) => s[k]).filter(ok), from = ready && v.length ? mean(v) : null, now = end && ok(end[k]) ? end[k] : null, d = from !== null && now !== null ? (now - from) * MEASURES[k].better : null;
+      const v = first.filter((s) => (k !== 'ans' || !end || s.dev === end.dev) && (k !== 'faces' || !!s.photos === !!kind.photos)).map((s) => s[k]).filter(ok), from = ready && v.length ? mean(v) : null, now = end && ok(end[k]) ? end[k] : null, d = from !== null && now !== null ? (now - from) * MEASURES[k].better : null;
       return { k, from, now, side: d === null ? null : Math.abs(d) + 1e-9 < MEASURES[k].step(from) ? 0 : Math.sign(d) };
     });
     return { ready, end, rows };
@@ -572,7 +596,7 @@
   const googleLink = (e) => 'https://calendar.google.com/calendar/render?action=TEMPLATE' + Object.entries({ text: e.title, dates: span(e).join('/'), details: body(e), recur: rule(e) }).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
-    schedule, baseline, verdicts, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
+    schedule, baseline, verdicts, sameFaces, strangers, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
     heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, usual, inAge, ageNow, GOALS, skill, needs, ahead, weekDone, ends, lastPlan, planOn, planEnd, checks, course, tests, tenWords, tenScore, tens, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, calendar, googleLink };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;

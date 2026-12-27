@@ -20,7 +20,7 @@ const Start = (() => {
   // What each step points at, what it says, and how it says it.
   const STEPS = () => [
     [null, L('Welcome to your island'), L('Each house is a short memory game. What you remember earns coins, and coins rebuild the town.'), 'square'],
-    ['[data-go=green]', L('These are the games'), L('Tap a name to go there. The first one, the Village Green, is about faces and names.'), 'green'],
+    ['#places > [data-go=green], #tags [data-go=green]', L('These are the games'), L('Tap a name to go there. The first one, the Village Green, is about faces and names.'), 'green'],
     ['.lead .nextup', L('Not sure what to do?'), L('Press this large button. It always takes you to the next step.')],
     ['.lead .mine', L('My plan'), L('Here you choose your goals. You see what to do each day, and why.'), 'goals'],
     ['#b-suns', L('Three suns, three visits'), L('Each visit uses up one sun. There is no clock, so take all the time you need.')],

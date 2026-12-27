@@ -107,24 +107,37 @@ const Checkup = (() => {
     return sum;
   }
 
-  async function faces(part) {
+  // Eight new people with realistic faces. The pictures are fetched while the other parts run, and shown only once all of them are there.
+  function meet() {
+    const st = Game.st, ids = C.strangers(Content.STRANGERS, st.checkFaces || [], Math.random); st.checkFaces = (st.checkFaces || []).concat(ids).slice(-400);
+    const who = ids.map((id) => { const img = new Image(); img.alt = ''; img.className = 'photo'; img.draggable = false; return { id, img }; }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const load = async (w, k) => { for (let i = 0; i < 4; i++) { w.img.src = `people/new/${w.id}.webp${k + i ? `?again=${k}${i}` : ''}`; try { await w.img.decode(); return true; } catch (e) { await wait(500 * (i + 1)); } } return false; };
+    let k = 0; const g = { who, get() { const n = k++; g.ready = Promise.all(who.map((w) => load(w, n))).then((l) => l.every(Boolean)); return g.ready; } }; g.get(); return g;
+  }
+  const FACE = '<div class="face" id="k-face"></div>', put = (w) => $('k-face').append(w.img);
+
+  async function faces(part, group) {
     const n = 8, before = Game.st.checkNames || []; let used = before;
     for (;;) {
-      const cuts = Sound.cuts, who = Faces.strangers(n, Math.random).map((f) => ({ f, svg: Faces.portrait(f) }));
+      const cuts = Sound.cuts, who = group.who;
       // Names not used last time come first.
       const names = C.shuffle(Lang.checkNames).sort((a, b) => used.includes(a) - used.includes(b)).slice(0, n);
       who.forEach((w, i) => { w.name = names[i]; });
-      label = L('Part {0}. Faces and names', part);
+      label = L('Part {0}. Faces and names', part); show(`<p class="big">+</p>`);
+      while (!(await group.ready)) {
+        if ((await ask(`<h2>${L('The pictures did not load')}</h2><p>${L('This part needs an internet connection. Check it, and try again.')}</p><div class="row">${btn('ok', L('Try again'), 'go')}${btn('skip', L('Leave out this part'))}</div>`)) === 'skip') return null;
+        show(`<p class="big">+</p>`); group.get();
+      }
       await page(L('New faces and names'), `<p>${L('You will meet {0} people, a few seconds each. Learn their names. After a short pause you will see each face again and pick the name.', n)}</p>`, L('Meet them'));
-      for (const w of who) { show(`<div class="face">${w.svg}</div><p class="big">${w.name}</p>`); const t = now(); await sleep(400); if ((await Sound.say('n_' + w.name, true)) === false && !Sound.off) break; await sleep(Math.max(0, 5000 - (now() - t))); }
+      for (const w of who) { show(`${FACE}<p class="big">${w.name}</p>`); put(w); const t = now(); await sleep(400); if ((await Sound.say('n_' + w.name, true)) === false && !Sound.off) break; await sleep(Math.max(0, 5000 - (now() - t))); }
       let hits = 0;
       if (Sound.cuts === cuts) {
         await page(L('Now a few words'), '<p>' + L('For each word, say whether it is a living thing.') + '</p>', L('Start')); await distract(20);
         const list = [...names].sort((a, b) => a.localeCompare(b, Lang.code));
-        for (const w of C.shuffle(who)) { Game.expect = w.name; hits += (await ask(`<h2>${L('Who is this?')}</h2><div class="face">${w.svg}</div><div class="picks">${list.map((x) => btn(x, x)).join('')}</div>${unsure()}`)) === w.name; if (Sound.cuts !== cuts) break; }
+        for (const w of C.shuffle(who)) { Game.expect = w.name; const v = ask(`<h2>${L('Who is this?')}</h2>${FACE}<div class="picks">${list.map((x) => btn(x, x)).join('')}</div>${unsure()}`); put(w); hits += (await v) === w.name; if (Sound.cuts !== cuts) break; }
       }
       if (Sound.cuts === cuts) { Game.st.checkNames = names; return hits; }
-      used = names.concat(used); await page(L('This part was cut off'), `<p>${L('You were away for a moment, or the sound stopped. This part starts again, with new people.')}</p>`, L('Continue'));
+      used = names.concat(used); group = meet(); await page(L('This part was cut off'), `<p>${L('You were away for a moment, or the sound stopped. This part starts again, with new people.')}</p>`, L('Continue'));
     }
   }
 
@@ -140,7 +153,7 @@ const Checkup = (() => {
     const v = await Game.begin(Game.top(L('The Lighthouse')) + `<p>${p.kind === 'baseline' ? (p.n === 1 ? L('This is session 1 of 3, a warm-up so you know what to expect. It does not count.') : L('This is baseline session {0} of 3. It sets your starting point.', p.n)) : L('This check-up compares you with your own baseline.')}</p><p>${L('It takes about 15 minutes and cannot be paused. Pick a time when you are rested and the room is quiet. Do not write anything down.')} ${L('If you do not remember something, choose “I don’t remember”. Please do not guess.')} ${matchMedia('(pointer: coarse)').matches ? L('Hold your phone or tablet upright, and use the same device every time.') : ''}</p>${Game.st.sessions.length > C.mine(Game.st.sessions, Lang.code).length ? `<p class="small">${L('Check-ups you did in the other language are kept apart. Number words are longer in Hebrew than in English, so the same memory gives a different number.')}</p>` : ''}<div class="row">${btn('go', L('Start now'), 'go')}${btn('no', L('Not now'))}</div>`);
     if (v !== 'go') { Game.st.putoff = C.dayKey(new Date()); save(); return Plan.show(); }
     Game.panel.hidden = true; check.hidden = false; World.sleep(true); label = L('Sound check');
-    const ear = await soundCheck(), first = [], s = { date: C.dayKey(new Date()), dev: device(), lang: Lang.code };
+    const ear = await soundCheck(), first = [], s = { date: C.dayKey(new Date()), dev: device(), lang: Lang.code, photos: 1 }, group = meet();
     const of = ear ? 4 : 2; let part = 0; const next = () => L('{0} of {1}', ++part, of);
     s.heard = ear ? await amount('heard', next(), first) : null;
     if (ear) { label = ''; await page(L('Part {0} is done', 1), `<p>${L('Rest your eyes for a moment. Go on when you are ready.')}</p>`, L('Continue')); }
@@ -154,7 +167,7 @@ const Checkup = (() => {
       s.by = await hold(next(), lens[Lang.code]); s.hold = C.holdTime(s.by);
       label = ''; await page(L('Part {0} is done', 3), `<p>${L('One short part left.')}</p>`, L('Continue'));
     }
-    s.faces = await faces(next());
+    s.faces = await faces(next(), group);
     s.ans = first.length >= 4 ? Math.round(C.median(first) * 100) / 100 : null;
     Game.st.sessions.push(s); save(); label = '';
     const n = C.mine(Game.st.sessions, Lang.code).length, nx = Lang.date(Game.plan().next);

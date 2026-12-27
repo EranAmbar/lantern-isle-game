@@ -79,12 +79,13 @@ const Why = (() => {
     }),
   };
   const link = ([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const pic = (k) => Film.art(k === 'plan' ? 'goals' : k);
   const NAMES = () => Game.SPOTS.map(([k, n, sub]) => [k, L(n), L(sub)]).concat([['walk', L('The daily walk'), L('Names and stories from earlier days')], ['plan', L('My plan'), L('Goals, practice days and ten words')]]);
   async function show(kind) {
     const p = PAGES[kind](), name = NAMES().find(([k]) => k === kind)[1];
-    await ask(top(L('Why this helps')) + `<p><b>${name}</b></p><h3>${L(kind === 'light' ? 'What you do here' : 'What you practice')}</h3><p>${p.does}</p><h3>${L('What studies found')}</h3><ul class="tips free">${p.studies.map(([b, t, ...s]) => `<li><b>${b}</b><span>${t} ${s.map(link).join(', ')}</span></li>`).join('')}</ul><h3>${L('Keep in mind')}</h3><p>${p.mind}</p>` + btn('back', L('Back'), 'go'), 'wide');
+    await ask(top(L('Why this helps')) + `<div class="with">${pic(kind)}<h3>${name}</h3></div><h3>${L(kind === 'light' ? 'What you do here' : 'What you practice')}</h3><p>${p.does}</p><h3>${L('What studies found')}</h3><ul class="tips free">${p.studies.map(([b, t, ...s]) => `<li><b>${b}</b><span>${t} ${s.map(link).join(', ')}</span></li>`).join('')}</ul><h3>${L('Keep in mind')}</h3><p>${p.mind}</p>` + btn('back', L('Back'), 'go'), 'wide');
   }
   // The buttons for all the pages, for the "Good to know" page.
-  const list = () => `<div class="stackup">${NAMES().map(([k, n, sub]) => btn('why-' + k, `${n}<span>${sub}</span>`)).join('')}</div>`;
+  const list = () => `<div class="stackup scenes">${NAMES().map(([k, n, sub]) => btn('why-' + k, `${pic(k)}<span><b>${n}</b><small>${sub}</small></span>`)).join('')}</div>`;
   return { show, list, PAGES, KINDS: Object.keys(PAGES) };
 })();

@@ -15,7 +15,7 @@
   const LAMPS = [[-0.82, 0.5], [-0.3, 0.78], [0.28, 0.56], [0.8, 0.8], [-0.52, -0.02], [0.08, 0.02], [0.66, 0.14], [-0.8, -0.6], [0.3, -0.56]];
 
   let ren, cam, scene, sky, sun, hemi, rim, rooms, stars, pools = [], clouds, W = 1, H = 1, shift = 0, lift = 0, shiftTo = 0, liftTo = 0, hidden = false, ok = false;
-  let view = 'hub', host, hostHow = '', walkers = [], props = [], lanes = [], rings = {}, island, yaw = 0, day = 0, dayTo = 0, spin = [], bobs = [], ships = [], bits = [], folk, lampObjs = [], built = {}, sites = {}, beam;
+  let view = 'hub', walkers = [], props = [], lanes = [], rings = {}, island, yaw = 0, day = 0, dayTo = 0, spin = [], bobs = [], ships = [], bits = [], folk, lampObjs = [], built = {}, sites = {}, beam;
   const at = { p: null, l: null }, to = { p: null, l: null };
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const mats = {}, C3 = (c) => new T.Color(c).convertSRGBToLinear();
@@ -258,9 +258,7 @@
     P.hips.position.set(sway * 0.02, 0.918, 0); P.hips.rotation.set(0, sway * 0.05, sway * 0.02); P.l.hip.rotation.set(-0.03 - sway * 0.03, 0, -sway * 0.02 - 0.04); P.r.hip.rotation.set(-0.03 + sway * 0.05, 0, -sway * 0.02 + 0.04); P.l.knee.rotation.x = 0.05 + Math.max(0, sway) * 0.14; P.r.knee.rotation.x = 0.05 + Math.max(0, -sway) * 0.14;
     P.chest.rotation.set(0.02 + br * 0.01, 0, -sway * 0.03); P.chest.scale.set(1 + br * 0.008, 1, 1 + br * 0.014); P.head.rotation.set(0.03 + Math.sin(q * 0.8) * 0.04, Math.sin(q * 0.37) * 0.32, -sway * 0.03);
     P.al.sh.rotation.set(0.04 + br * 0.015, 0, -0.12); P.al.elbow.rotation.set(-0.28, 0, 0); P.ar.sh.rotation.set(0.04, 0, 0.12); P.ar.elbow.rotation.set(-0.28, 0, 0);
-    if (how === 'wave') { const k = 0.5 + 0.5 * Math.min(1, Math.max(-1, 2.2 * Math.sin(q * 0.5))); P.ar.sh.rotation.set(-0.25 * k, 0, 0.12 + 2.05 * k); P.ar.elbow.rotation.set(-0.28 * (1 - k), 0, k * (0.55 + 0.32 * Math.sin(q * 6))); }
     if (how === 'talk') { const a = Math.sin(q * 1.1), b = Math.sin(q * 1.73 + 1); P.ar.sh.rotation.set(-0.38 - a * 0.16, 0, 0.3 + b * 0.05); P.ar.elbow.rotation.set(-1.75 - b * 0.32, 0, 0.45 + a * 0.2); P.al.sh.rotation.set(-0.2 - b * 0.1, 0, -0.2); P.al.elbow.rotation.set(-1.25 - a * 0.3, 0, 0.25); P.head.rotation.x += Math.sin(q * 2.3) * 0.035; }
-    if (how === 'lantern') { P.ar.sh.rotation.set(-1.25 + br * 0.03, 0, 0.18); P.ar.elbow.rotation.set(-0.5, 0, 0); P.head.rotation.set(-0.08, 0.2 + sway * 0.15, 0); }
   }
 
   // ---------- The head on the title screen: brushed steel, with the parts you train lit from inside ----------
@@ -391,7 +389,6 @@
     folk = group(); island.add(folk);
     const curve = (p) => new T.CatmullRomCurve3(p.map(([x, z]) => V(x, 0, z)));
     lanes = [curve([[-7.4, 6.9], [-3, 7.2], [0.5, 7.7], [5, 7.9], [7, 7.6]]), curve([[0.5, 7.4], [1.6, 3], [6, -0.4], [13.4, -0.6]]), curve([[1.6, 3], [-0.2, -1.8], [-6, -4.7], [-8.6, -4.2]]), curve([[-7.6, 6.6], [-10, 3], [-11.4, 2.4]]), curve([[-0.6, -1.8], [0.6, -4.4], [5, -5.6]])];
-    host = person(1, 1); const hl = halo(CYAN, 1.5, 0.9); hl.position.y = -0.5; host.lamp = hl; host.ar.hand.add(hl, cyl(0.07, 0.07, 0.17, CYAN, 0, -0.55, 0, 14, { emissive: CYAN, emissiveIntensity: 2, metalness: 0 })); host.g.visible = false; island.add(host.g);
     Object.keys(PLACES).forEach((k) => { if (k === 'docks') return; const p = PLACES[k], r = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshBasicMaterial({ map: haloTex, color: CYAN, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); r.rotation.x = -Math.PI / 2; r.position.set(p.x, 0.07, p.z); r.userData.to = 0; island.add(r); rings[k] = r; });
     const roam = airship('', '', 0.9), home = airship('', '', 1), far = airship('', '', 0.8);
     home.position.set(19.4, 0.2, 2.6); home.rotation.y = -0.5; island.add(roam, home, far); bobs.push([home, 'float', 0.2]);
@@ -419,6 +416,14 @@
     else if (view === 'hub' || view === 'title') { const d = Math.min(120, Math.max(56, 72 / asp)) * (view === 'title' ? 1.22 : 1), up = 0.5; to.p = V(Math.sin(yaw) * d * Math.cos(up), d * Math.sin(up), Math.cos(yaw) * d * Math.cos(up)); to.l = V(1.5, -0.6, 0); }
     else { const p = PLACES[view], d = Math.max(9.6, 8 / asp, p.h * 1.5); to.p = V(p.x + 0.9, 1.75, p.z + d); to.l = V(p.x, 1.2 + p.h * 0.17, p.z); }
     if (now || calm || !at.p) { at.p = to.p.clone(); at.l = to.l.clone(); }
+  }
+  // The people of the island stay in the distance. The faces to look at are the ones in the portraits.
+  const close = (p) => view !== 'hub' && view !== 'title' && Math.hypot(p.x - to.p.x, p.z - to.p.z) < 17;
+  function keepBack() {
+    walkers.forEach((w) => {
+      const way = lanes[w.lane]; if (close(way.getPointAt(w.u))) { const free = Array.from({ length: 21 }, (_, i) => i / 20).filter((u) => !close(way.getPointAt(u))); w.g.visible = free.length > 2; if (!w.g.visible) return; w.u = free[Math.floor(free.length / 2)]; const p = way.getPointAt(w.u); w.g.position.set(p.x, 0.03, p.z); }
+      w.g.visible = true;
+    });
   }
   const lerpC = (list, t) => { const k = t * (list.length - 1), i = Math.min(list.length - 2, Math.floor(k)); return new T.Color(list[i]).lerp(new T.Color(list[i + 1]), k - i); };
   // Puts the dark or the bright look on everything that is already there.
@@ -479,12 +484,11 @@
       if (beam) beam.rotation.y = t * 0.35;
     }
     walkers.forEach((w) => {
-      if (calm) return; w.rest -= dt; const near = Math.min(w.u, 1 - w.u);
+      if (calm || !w.g.visible) return; w.rest -= dt; const near = Math.min(w.u, 1 - w.u);
       if (w.rest > 0) { stand(w, t, w.how); return; }
-      w.ph += dt * 5.4 * w.v; w.u += (w.dir * dt * 0.8 * w.v) / w.len; if (w.u >= 1 || w.u <= 0) { w.u = Math.max(0, Math.min(1, w.u)); w.dir *= -1; w.rest = 4 + ((w.ph * 7) % 5); w.how = w.how === 'talk' ? '' : 'talk'; }
+      w.ph += dt * 5.4 * w.v; const u = w.u + (w.dir * dt * 0.8 * w.v) / w.len; if (u < 1 && u > 0 && !close(lanes[w.lane].getPointAt(u))) w.u = u; else { w.dir *= -1; w.rest = 4 + ((w.ph * 7) % 5); w.how = w.how === 'talk' ? '' : 'talk'; }
       const p = lanes[w.lane].getPointAt(w.u), d = lanes[w.lane].getTangentAt(w.u), a = Math.atan2(d.x * w.dir, d.z * w.dir); w.g.position.set(p.x + d.z * w.off, 0.03, p.z - d.x * w.off); let e = a - w.g.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); w.g.rotation.y += e * Math.min(1, dt * 5); walk(w, w.ph);
     });
-    if (host.g.visible) stand(host, calm ? 1.4 : t, hostHow);
     Object.keys(rings).forEach((k) => { const r = rings[k], a = r.userData.to; r.material.opacity += (a * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 1.8)) - r.material.opacity) * Math.min(1, dt * 4); r.visible = r.material.opacity > 0.01; });
     if (bust.visible) {
       const c = calm ? 0 : t % 9, step = Math.floor(c / 3), on = calm ? 0.8 : Math.sin(((c % 3) / 3) * Math.PI) ** 0.7, b = bust.userData; glow.time.value = calm ? 0 : t;
@@ -527,8 +531,7 @@
       folk.visible = !dock; bust.visible = head; island.visible = !head; ships.forEach((q) => { q.o.visible = !title; }); Object.values(rings).forEach((r) => { if (v !== 'hub') r.userData.to = 0; });
       const inWay = (g) => { const q = PLACES[v], a = g.position; g.visible = title || v === 'hub' || dock || !q || !(a.z > q.z + 2 && Math.abs(a.x - q.x) < 7); };
       props.forEach(inWay); Object.keys(sites).forEach((k) => { if (built[k]) inWay(built[k]); else inWay(sites[k]); });
-      const p = PLACES[v]; host.g.visible = !!p && !dock; if (p) { hostHow = { green: 'wave', market: 'talk', inn: 'talk', light: 'lantern' }[v] || ''; host.seed = 1.4 - last / 1000; host.g.position.set(p.x - 0.75, 0.03, p.z + 4.3); host.g.rotation.y = 0.3; host.ar.hand.children.forEach((c) => { c.visible = hostHow === 'lantern'; }); }
-      paint(); setPose(cut);
+      paint(); setPose(cut); keepBack();
     },
     // Lights the ground under the places you can visit: cyan for open, orange for double pay.
     mark(map) { Object.keys(rings).forEach((k) => { rings[k].userData.to = map[k] ? 0.55 : 0; if (map[k]) rings[k].material.color.set(bright ? (map[k] === 2 ? '#ff8a1f' : '#ffffff') : map[k] === 2 ? EMBER : CYAN); }); },

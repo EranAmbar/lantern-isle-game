@@ -1,8 +1,7 @@
 // Villagers, stories and conversations. In every question the first answer is the right one; the game shuffles them.
 // If you change any spoken words here, run tools/make-audio-en.py again so the recordings match.
 (function (root) {
-  // Looks: skin, hair colour, hair style, and extras, close to the portraits in people/. The island figures wear them,
-  // and faces.js draws them if a portrait does not load.
+  // Looks: skin, hair colour, hair style, and extras, close to the portraits in people/. The small figures on the island wear them.
   const VILLAGERS = [
     { id: 'Orla', v: 'f', skin: 0, hc: '#7a4526', hair: 'long', cloth: '#2b4c58', extra: [] },
     { id: 'Bram', v: 'm', skin: 2, hc: '#3d2a20', hair: 'crop', cloth: '#5a3a2c', extra: ['beard'] },
@@ -24,6 +23,11 @@
   // Used only in the check-up, so practice never teaches them.
   const CHECK_NAMES = ['Robin', 'Ellis', 'Quinn', 'Morgan', 'Avery', 'Rowan', 'Sasha', 'Jamie', 'Casey', 'Reese', 'Marlow', 'Frankie',
     'Blake', 'Dana', 'Noel', 'Jordan', 'Taylor', 'Harper'];
+  // The people of the check-up, in people/new/. w or m and a number, a letter that people who look alike share, and the pictures there are:
+  // y younger, m middle, o older. None of them is a villager. See tools/portraits.py.
+  const STRANGERS = 'w01a:ymo w02a:ymo w03a:ym w04b:ymo w05b:ymo w06b:ymo w07b:ymo w08b:mo w09b:ym w10b:ymo w11b:ymo w12b:ymo w13c:ymo w14c:ymo w15c:ymo w16c:ymo w17d:ymo w18d:ymo w19d:ym w20d:ymo w21e:ymo w22e:ymo w23e:ymo m01a:ymo m02a:ymo m03a:ymo m04b:ymo m05b:ymo m06b:ym m07b:ymo m08c:ymo m09c:ymo m10c:ymo m11c:ymo m12d:ymo m13d:ymo m14d:ymo m15e:ymo m16e:ymo m17e:ymo m18e:ymo m19f:ymo m20f:ymo m21f:ymo m22f:ymo m23f:ymo'.split(' ');
+  // The animals that pop up out of the lanterns. Their pictures are in film/.
+  const ANIMALS = ['owl', 'frog', 'cat', 'rabbit', 'penguin', 'monkey', 'elephant', 'duck', 'lion'];
 
   // n = narrator
   const TALES = [
@@ -106,7 +110,7 @@
   const LIVING = ['Oak tree', 'Rabbit', 'Tulip', 'Salmon', 'Beetle', 'Horse', 'Fern', 'Sparrow', 'Mushroom', 'Goat', 'Clover', 'Whale', 'Bee', 'Rose', 'Otter', 'Moss'];
   const NOT_LIVING = ['Spoon', 'Ladder', 'Window', 'Hammer', 'Teapot', 'Bicycle', 'Button', 'Bridge', 'Pillow', 'Anchor', 'Mirror', 'Candle', 'Coin', 'Carpet', 'Bucket', 'Violin'];
 
-  const Content = { VILLAGERS, CHECK_NAMES, TALES, FACTS, CLUES, WORDS, LIVING, NOT_LIVING };
+  const Content = { VILLAGERS, CHECK_NAMES, STRANGERS, ANIMALS, TALES, FACTS, CLUES, WORDS, LIVING, NOT_LIVING };
   root.Content = Content;
   if (typeof module !== 'undefined' && module.exports) module.exports = Content;
 })(typeof window !== 'undefined' ? window : globalThis);

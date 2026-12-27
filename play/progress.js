@@ -7,7 +7,7 @@ const Progress = (() => {
     ['heard', 'Amount heard', (x) => L('{0} items', num(x, 1)), 9], ['seen', 'Amount seen', (x) => L('{0} items', num(x, 1)), 9],
     ['hold', 'Hold time', (x) => (x >= 20 ? L('20+ sec') : x < 2 ? L('under 2 sec') : L('{0} sec', num(x, 0))), 20], ['faces', 'New faces and names', (x) => L('{0} of 8', num(x, 1).replace('.0', '')), 8], ['ans', 'Answer time', (x) => L('{0} sec', num(x, 1)), 4],
   ];
-  const WORD = { up: 'Improved', down: 'Lower', same: 'No clear change', device: 'Different device, not compared', none: 'Not measured' };
+  const WORD = { up: 'Improved', down: 'Lower', same: 'No clear change', device: 'Different device, not compared', start: 'New start', none: 'Not measured' };
   const EXAMPLE = [[4.4, 4.1, 6, 3, 2.9], [5.1, 4.8, 9, 4, 2.5], [5.3, 5, 11, 4, 2.3], [6, 5.2, 12, 5, 2], [6.3, 5.1, 10, 4, 1.8]].map(([heard, seen, hold, faces, ans], i) => ({ date: ['2026-01-05', '2026-01-06', '2026-01-08', '2026-02-05', '2026-03-05'][i], dev: 'x', heard, seen, hold, faces, ans }));
   const mine = () => C.mine(st.sessions, Lang.code);
   let view = 'over';
@@ -16,7 +16,7 @@ const Progress = (() => {
   const big = (t) => { const m = /^([\d.+]+) (.+)$/.exec(t); return m ? `${m[1]} <small>${m[2]}</small>` : `<small>${t}</small>`; };
   function table(list) {
     const v = C.verdicts(list), b = C.baseline(list), f = (fn, x) => (is(x) ? big(fn(x)) : '–');
-    return `<div class="res"><div class="hd2"><span></span><span>${L('Baseline')}</span><span>${L('Now')}</span><span>${L('Result')}</span></div>` + ROWS.map(([k, n, fn]) => { const r = list.length > 3 ? v[k] : null; return `<div><span>${L(n)}</span><b>${f(fn, b[k])}</b><b>${r ? f(fn, r.now) : '–'}</b><span class="${r ? r.verdict : ''}">${r ? L(WORD[r.verdict]) : L('After your first check-up')}</span></div>`; }).join('') + '</div>';
+    return `<div class="res"><div class="hd2"><span></span><span>${L('Baseline')}</span><span>${L('Now')}</span><span>${L('Result')}</span></div>` + ROWS.map(([k, n, fn]) => { const r = list.length > 3 || v[k].verdict === 'start' ? v[k] : null; return `<div><span>${L(n)}</span><b>${f(fn, b[k])}</b><b>${r ? f(fn, r.now) : '–'}</b><span class="${r ? r.verdict : ''}">${r ? L(WORD[r.verdict]) : L('After your first check-up')}</span></div>`; }).join('') + '</div>' + (C.sameFaces(list.slice(1)).length < list.length - 1 ? `<p class="small">${L('The check-up now shows realistic faces instead of drawings. That is a different test, so “New faces and names” has a new start. Your older results are kept, but not compared with it.')}</p>` : '');
   }
   // The start test and the end test of a plan, side by side.
   const table2 = (rows, word) => `<div class="res"><div class="hd2"><span></span><span>${L('Start test')}</span><span>${L('End test')}</span><span></span></div>${ROWS.filter(([k]) => rows.some((r) => r.k === k)).map(([k, n, fn]) => { const r = rows.find((x) => x.k === k); return `<div><span>${L(n)}</span><b>${big(fn(r.from))}</b><b>${is(r.now) ? big(fn(r.now)) : '–'}</b><span class="${r.side > 0 ? 'up' : ''}">${word(r)}</span></div>`; }).join('')}</div>`;
@@ -24,7 +24,7 @@ const Progress = (() => {
   function checkCharts(list) {
     const base = C.baseline(list), age = Game.plan().open ? null : C.ageNow(st, C.dayKey(new Date())); if (list.length < 2) return '';
     const all = ROWS.map(([k, n, show, max]) => {
-      const points = list.map((s, i) => ({ label: Lang.date(s.date, true), y: s[k], hollow: i === 0 })).filter((p) => is(p.y)); if (points.length < 2) return '';
+      const own = k === 'faces' ? C.sameFaces(list) : list, points = list.map((s, i) => ({ s, label: Lang.date(s.date, true), y: s[k], hollow: i === 0 })).filter((p) => is(p.y) && own.includes(p.s)); if (points.length < 2) return '';
       return Chart.html({ title: L(n), note: k === 'ans' ? L('Lower is faster') : '', points, base: base && base[k], max, show, band: age && (k === 'seen' || (k === 'heard' && !Lang.he)) ? [C.usual(k, age).lo, C.usual(k, age).hi, L('Most people of your age')] : null });
     }).join('');
     return `<h3>${L('Over time')}</h3><p class="small">${base ? L('The dashed line is your baseline. The hollow dot is the warm-up, which does not count. Touch a graph to read any point.') : L('The hollow dot is the warm-up, which does not count. Touch a graph to read any point.')}</p><div class="charts">${all}</div>`;
@@ -34,7 +34,7 @@ const Progress = (() => {
     const lang = Lang.code, all = Family.everyone().filter((c) => c.check && c.check[lang]), me = Store.who.id;
     if (!st.shareCheck) return `<h3>${L('Compared with the family')}</h3><p>${L('To compare check-ups, turn it on in Settings. Both people need to turn it on.')}</p>`;
     if (all.length < 2 || !all.some((c) => c.id === me)) return `<h3>${L('Compared with the family')}</h3><p>${L('This appears once you and someone else at home have each done two check-up sessions in the same language and turned on comparing.')}</p>`;
-    return `<h3>${L('Compared with the family')}</h3><p class="small">${L('Each person’s latest check-up. Age, hearing and sleep all make a difference, so your own graph above tells you more than this one.')}</p><div class="charts">` + ROWS.slice(0, 4).map(([k, n, show, max]) => { const rows = all.filter((c) => is(c.check[lang][k])).map((c) => ({ name: c.name, me: c.id === me, value: c.check[lang][k] })).sort((a, b) => b.value - a.value); return rows.length > 1 ? `<figure class="chart"><figcaption><b>${L(n)}</b></figcaption>${Chart.people(rows, max, show)}</figure>` : ''; }).join('') + '</div>';
+    return `<h3>${L('Compared with the family')}</h3><p class="small">${L('Each person’s latest check-up. Age, hearing and sleep all make a difference, so your own graph above tells you more than this one.')}</p><div class="charts">` + ROWS.slice(0, 4).map(([k, n, show, max]) => { const my = all.find((c) => c.id === me), rows = all.filter((c) => is(c.check[lang][k]) && (k !== 'faces' || !!c.check[lang].photos === !!my.check[lang].photos)).map((c) => ({ name: c.name, me: c.id === me, value: c.check[lang][k] })).sort((a, b) => b.value - a.value); return rows.length > 1 ? `<figure class="chart"><figcaption><b>${L(n)}</b></figcaption>${Chart.people(rows, max, show)}</figure>` : ''; }).join('') + '</div>';
   }
   // ---------- The overview: where you are strong, and where you can gain the most ----------
   const STATE = { strong: 'Strong', near: 'Nearly at the goal', work: 'Room to grow', early: 'Just started', new: 'Not tried yet' };

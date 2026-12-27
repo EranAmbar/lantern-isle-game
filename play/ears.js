@@ -72,7 +72,7 @@ const Ears = (() => {
       turn(async () => {
         if (!Sound.lost) return;
         const v = await page(`<div class="with">${ICON.ear}<h2>${L('The sound stopped')}</h2></div><p>${L('A phone call or another app can do that. Press the button to bring it back.')}</p>${Plan.ARROW}<div class="row">${fix('fix', L('Bring the sound back'), 'go')}</div>`, 'lost');
-        lostOpen = false; if (v === 'back') return; for (let i = 0; i < 25 && Sound.lost; i++) await nap(100); if (Sound.lost) await mend(); else { Sound.good(); await nap(500); }
+        lostOpen = false; if (v === 'back') return; for (let i = 0; i < 25 && Sound.lost; i++) await nap(100); if (Sound.lost) await mend(); else { Sound.bell(2); await nap(500); }
       }).finally(() => { lostOpen = false; });
     },
     // Something was cut off. It starts again when the player is ready, not while the phone is still at the ear.

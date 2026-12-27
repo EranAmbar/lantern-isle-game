@@ -8,7 +8,7 @@ const Game = (() => {
   const fresh = () => ({ v: 1, coins: 15, notes: 2, day: 1, turns: 3, built: [], met: [], faces: [], seen: {}, lv: { names: 4, orders: 3, lamps: 3, bells: 3, looks: 2 },
     last: {}, double: ['green'], earned: 0, pending: [], tales: {}, innDay: 0, lastPlace: '', practice: {}, sessions: [], holdLen: 0, vol: 0.8, captions: false, speak: true, welcomed: false,
     lang: '', share: true, shareCheck: false, pts: {}, log: [], top: {}, holdLens: {}, advice: null, demos: {}, look: '', shone: 0, keep: {}, kept: [], walk: '', remind: '', reminded: '', tellings: [], age: '',
-    years: 0, yearsOn: '', asked: 0, toured: 0, greet: '', goalsOff: '', putoff: '', innOn: '', plans: [], ten: null, tenOld: [], tens: [], born: Date.now(), at: 0 });
+    years: 0, yearsOn: '', asked: 0, toured: 0, greet: '', goalsOff: '', putoff: '', innOn: '', plans: [], ten: null, tenOld: [], tens: [], fun: true, cheered: 0, born: Date.now(), at: 0 });
   // One object for the life of the page: every file holds on to it, so it is refilled and never replaced.
   const st = fresh();
   const refill = (o) => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, C.upgrade(o || {}, fresh())); };
@@ -31,8 +31,11 @@ const Game = (() => {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (b && b.closest('#ears')) return; // it does its own repairs
     Sound.wake(); if (!b || b.disabled) return;
+    if (b.dataset.fun !== undefined) return Sound.fun(!st.fun);
     if (b.dataset.nosound !== undefined) return Ears.help(b.dataset.nosound === 'again');
-    if (b.dataset.leave !== undefined) { check.hidden = true; World.sleep(false); return hub(); }
+    if (b.dataset.leave !== undefined) { Sound.press(b); check.hidden = true; World.sleep(false); return hub(); }
+    // Only a press that does something makes a sound. Nobody is waiting for one while a voice speaks, for example.
+    const heard = b.dataset.v === undefined || (want && want.root.contains(b)); if (heard) Sound.press(b);
     // The microphone has to start inside the click itself.
     if (b.dataset.mic !== undefined) Voice.start(b.dataset.mic === 'more');
     if (b.dataset.v !== undefined && want && want.root.contains(b)) { const w = want; want = null; w.ok({ v: b.dataset.v, el: b }); }
@@ -56,7 +59,9 @@ const Game = (() => {
     panel.focus({ preventScroll: true });
   }
   const ask = async (html, cls, then) => { draw(html, cls); if (then) then(); return (await tap()).v; };
-  const top = (title, leave) => `<div class="top"><h2>${title}</h2>${leave === false ? '' : `<button class="link" data-leave>${L('Leave')}</button>`}</div>`;
+  const top = (title, leave) => `<div class="top"><h2>${title}</h2>${leave === false ? '' : `<button class="link" data-leave>${L('Leave')}</button>`}${tune()}</div>`;
+  // Switches the fun sounds off and on. It is in the same corner of every page, except in the check-up, which has no such sounds.
+  const tune = () => `<button class="link fun" data-fun aria-pressed="${st.fun}" aria-label="${L('Fun sounds')}" title="${L('Fun sounds')}">${Film.sign('tune')}</button>`;
   const btn = (v, label, cls, more) => `<button data-v="${v}" class="${cls || ''}" ${more || ''}>${label}</button>`;
   // Offered next to every memory question, so nobody has to guess.
   const unsure = (label, cls) => btn(C.UNSURE, label || L('I don’t remember'), 'unsure ' + (cls || ''));
@@ -76,16 +81,24 @@ const Game = (() => {
     lantern: Film.sign('lantern'),
   };
 
+  // A line of text that comes up for a moment, for something that was switched.
+  const line = document.createElement('p'); line.id = 'told'; line.setAttribute('role', 'status'); document.body.append(line); let gone = 0;
+  const tell = (text) => {
+    // Just below the note, so that both can be seen
+    const b = [...document.querySelectorAll('[data-fun]')].map((x) => x.getBoundingClientRect()).find((r) => r.width && r.top >= 0 && r.bottom < innerHeight / 2); const r = b ? panel.getBoundingClientRect() : { left: 0, right: innerWidth }; line.style.top = (b ? b.bottom + 8 : 12) + 'px'; line.style.left = Math.max(12, r.left + 8) + 'px'; line.style.right = Math.max(12, innerWidth - r.right + 8) + 'px'; line.textContent = text; line.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => line.classList.remove('on'), 4000);
+  };
+
   // ---------- Sound ----------
   // The sound card itself, and getting it back after a call or another app, is in keeper.js. What the player sees of that is in ears.js.
   const Sound = (() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     let out, on = [], words = {}, tales = {}, hum = null, busy = 0, last = null, loose = false;
+    let side = null, fun = [], made = {}, crowd = null, row = 0, climb = 0, turn = 0, cry = '', ears = false; // the fun sounds, see below
     // Tells the phone what the sound is for. "playback" is heard in silent mode too. With the microphone open it is another kind.
     const session = (mic) => { if (navigator.audioSession) try { navigator.audioSession.type = mic ? 'play-and-record' : 'playback'; } catch (e) { /* the phone decides */ } if (hum) { if (mic) hum.pause(); else hum.play().catch(() => {}); } };
     // iPhones from before that setting follow the silent switch, unless the page also plays an ordinary sound file. This one is silent.
     const humming = () => { if (hum || !ios) return; const n = 8000, b = (v, k) => String.fromCharCode(...Array.from({ length: k }, (_, i) => (v >> (8 * i)) & 255)); hum = new Audio('data:audio/wav;base64,' + btoa('RIFF' + b(36 + n, 4) + 'WAVEfmt ' + b(16, 4) + b(1, 2) + b(1, 2) + b(n, 4) + b(n, 4) + b(1, 2) + b(8, 2) + 'data' + b(n, 4) + '\x80'.repeat(n))); hum.loop = true; hum.setAttribute('playsinline', ''); hum.play().catch(() => {}); };
-    const keep = Keeper({ make: () => new (window.AudioContext || window.webkitAudioContext)(), session, onnew(ctx) { on = []; out = ctx.createGain(); out.connect(ctx.destination); S.volume(st.vol); }, onchange: (lost) => Ears.lost(lost) });
+    const keep = Keeper({ make: () => new (window.AudioContext || window.webkitAudioContext)(), session, onnew(ctx) { on = []; fun = []; out = ctx.createGain(); out.connect(ctx.destination); side = ctx.createGain(); side.gain.value = 0.7; side.connect(out); S.volume(st.vol); }, onchange: (lost) => Ears.lost(lost) });
     const S = {
       ready: false, get off() { return keep.off; }, get cuts() { return keep.cuts; }, get lost() { return keep.lost; },
       // Whether spoken words are also written on the screen: the player's setting, or because the game goes on without sound.
@@ -105,7 +118,7 @@ const Game = (() => {
       repair() { keep.quiet(false); humming(); session(true); session(false); keep.touch(true); },
       hush() { S.stop(); keep.quiet(true); },
       volume(v) { st.vol = v; if (out) out.gain.value = v * v * 1.7; },
-      mic(open) { keep.listen(open); },
+      mic(open) { ears = open; if (open) S.fade(); keep.listen(open); },
       stop() { on.forEach((n) => { try { n.stop(); } catch (e) { /* already over */ } }); on = []; },
       play(buf, at, from, len) { const s = keep.ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(at, from, len); on.push(s); s.onended = () => { on = on.filter((x) => x !== s); }; },
       // Plays something to its end. If a call or another app cuts it off, the player is told, and then hears it again from the start.
@@ -116,6 +129,7 @@ const Game = (() => {
         busy++;
         try {
           if (!once) await live(Ears.first());
+          const wait = S.fade(); if (wait) await sleep(wait);
           for (;;) { if (keep.off) { await sleep(300); return !once; } if (await live(keep.during(start, ms))) return true; S.stop(); if (once) return false; await live(keep.mend()); if (!keep.off) await live(Ears.again()); }
         } finally { busy--; }
       },
@@ -135,11 +149,49 @@ const Game = (() => {
         [[1, 1], [2, 0.35], [3, 0.16], [4.2, 0.07]].forEach(([k, a]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud * a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + len / Math.sqrt(k)); o.connect(g); g.connect(out); o.start(t); o.stop(t + len); on.push(o); });
       },
       bell(i, at) { S.tone([175, 233, 311, 415][i], 1.1, 0.5, at); },
-      good() { S.tone(392, 0.5, 0.16); S.tone(523, 0.7, 0.16, 0.12); },
-      bad() { S.tone(196, 0.5, 0.16); },
-      pop() { S.tone(620, 0.16, 0.22); S.tone(930, 0.12, 0.12, 0.07); },
+
+      // ---------- The fun sounds (fun.js). The player can switch them off; the voices and the bells are not among them ----------
+      // Silent before a player is chosen, because only then is it known what that player wants, and while the microphone listens.
+      get fine() { const c = keep.ctx; return st.fun && Store.who && c && c.state === 'running' && !keep.off && !keep.lost && !ears && G.speed === 1; },
+      fx(name, n = 0, at = 0) {
+        if (!S.fine) return; const c = keep.ctx, key = [name, n, name === 'go' ? Fun.PLACE[Game.where] || '' : '', c.sampleRate].join();
+        if (!made[key]) { const x = Fun.MAKE[name](c.sampleRate, n, Game.where); made[key] = c.createBuffer(1, x.length, c.sampleRate); made[key].copyToChannel(x, 0); }
+        S.sing(made[key], at, 0, made[key].duration, 1);
+      },
+      sing(buf, at, from, len, loud) {
+        const c = keep.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + 0.005 + at, one = { s, g, end: t + len }; s.buffer = buf; g.gain.value = loud; s.connect(g); g.connect(side); s.start(t, from, len);
+        fun.push(one); s.onended = () => { fun = fun.filter((x) => x !== one); };
+      },
+      // Lets what is still sounding fade away. Gives back how many thousandths of a second that takes: 0 if it is quiet already.
+      // `long`: only what goes on for a while, such as a cheer. For a press, which then has its own sound.
+      fade(long) {
+        const c = keep.ctx, now = c ? c.currentTime : 0, list = fun.filter((x) => x.end > now + (long ? 0.35 : 0)); if (!list.length) return 0;
+        list.forEach((x) => { try { x.g.gain.setValueAtTime(x.g.gain.value, now + 0.06); x.g.gain.linearRampToValueAtTime(0, now + 0.15); x.s.stop(now + 0.16); } catch (e) { /* already over */ } }); fun = fun.filter((x) => !list.includes(x)); return 170;
+      },
+      press(b) { const k = Fun.kind(b); if (!k) return; S.fade(true); if (k === 'go') S.fx('go', climb++ % 5); else S.fx(k, k === 'tap' ? turn++ % 3 : 0); },
+      // Right answers climb while they follow each other. "I don’t remember" does not break the row.
+      good() { S.fx('good', Math.min(6, ++row)); },
+      bad() { row = 0; S.fx('soft'); },
+      pop() { S.fx('pop', turn++ % 3); },
+      fresh() { row = climb = 0; },
+      // The villagers call out. Never the same twice in a row.
+      cheer(which, at) {
+        if (!S.fine) return; if (!crowd) { S.crowd(); return; }
+        const v = which || C.shuffle(Fun.SMALL.filter((x) => x !== cry))[0]; cry = v; S.sing(crowd, at || 0, Fun.CHEERS[v] * Fun.SLOT, Fun.LONG, v === 'hooray' ? 1 : 0.85);
+      },
+      async crowd() { if (crowd || !st.fun || !keep.ctx) return; try { const r = await fetch('audio/fun.mp3'); if (r.ok) crowd = await new Promise(async (ok, no) => keep.ctx.decodeAudioData(await r.arrayBuffer(), ok, no)); } catch (e) { /* the music alone, then */ } },
+      // The end of something: a little music, the new lanterns one by one, and then the villagers cheer. After a hard one only the music, softly.
+      win(score, best, lanterns = 0) {
+        const glad = score === null || score >= 0.5; S.fx(glad ? 'win' : 'calm'); for (let i = 0; i < lanterns; i++) S.fx('lamp', i, 0.5 + i * 0.35);
+        if (score !== null && glad) S.cheer(best ? 'hooray' : '', 0.5 + lanterns * 0.35);
+      },
+      fun(on) {
+        if (!on) S.fade(); st.fun = on; save(); document.querySelectorAll('[data-fun]').forEach((b) => b.setAttribute('aria-pressed', on)); if ($('s-fun')) $('s-fun').checked = on;
+        if (on && !busy) { S.fx('win'); if (crowd) S.cheer('', 0.4); else S.crowd().then(() => S.cheer('', 0.2)); }
+        tell(L(on ? 'Fun sounds are on.' : 'Fun sounds are off. Voices and bells stay on.'));
+      },
     };
-    const leave = () => { keep.leave(); if (hum) hum.pause(); }, back = () => { if (document.hidden) return; keep.back(); };
+    const leave = () => { S.fade(); keep.leave(); if (hum) hum.pause(); }, back = () => { if (document.hidden) return; keep.back(); };
     document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back())); addEventListener('pagehide', leave); addEventListener('pageshow', back);
     // The control panel or a call banner may only take the focus. A quick look at the clock is enough then.
     addEventListener('focus', () => { if (keep.ctx && !keep.away) keep.mend(); });
@@ -221,7 +273,7 @@ const Game = (() => {
       if (st.turns <= 0) return Play.evening();
       // Once a day, and after the first look around, the plan comes before the island.
       const today = C.dayKey(new Date()); if (st.toured && st.greet !== today) return Plan.show();
-      Game.where = 'hub'; panel.hidden = true; panel.innerHTML = ''; $('lamps').hidden = true; check.hidden = true;
+      Game.where = 'hub'; Sound.fresh(); panel.hidden = true; panel.innerHTML = ''; $('lamps').hidden = true; check.hidden = true;
       World.sleep(false); World.go('hub'); World.time(1 - st.turns / maxTurns());
       const all = maxTurns(), lead = Plan.lead();
       $('hud').hidden = false;
@@ -271,8 +323,8 @@ const Game = (() => {
     st.coins = C.addCoins(st.coins, got); st.earned += got; st.turns--; st.last[k] = st.day; st.lastPlace = k;
     if (x2) st.double = st.double.filter((d) => d !== k);
     const p = points ? Family.score(k, ...points) : { lines: [], note: '' }, g = points ? Levels.add(k, ...points, p.record) : null;
-    save(); Sound.good(); if (g) g.chime();
-    const v = await ask(top(L('Well done'), false) + (g ? g.html : '') + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${ICON.coin}${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}${slipped(slip)}` + Plan.ways());
+    save(); Sound.win(points ? points[0] : null, p.record, g ? g.fresh : 0); const hint = st.fun && !st.cheered; if (hint) { st.cheered = 1; save(); }
+    const v = await ask(top(L('Well done'), false) + (g ? g.html : '') + `<ul class="gains">${lines.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}${x2 ? `<li><span>${L('Pays double today')}</span><b dir="ltr">x 2</b></li>` : ''}<li><span>${L('Coins earned')}</span><b>${ICON.coin}${got}</b></li>${gains(p.lines)}</ul>${note ? `<p>${note}</p>` : ''}${p.note ? `<p class="yes">${p.note}</p>` : ''}${slipped(slip)}${hint ? `<p class="small tuned">${Film.sign('tune')}<span>${L('The buttons and the villagers now make fun sounds. Press the music note at the top of a page to switch them off or on.')}</span></p>` : ''}` + Plan.ways());
     await Levels.cheer(g); return Plan.onward(v);
   }
   const slipped = (s) => (s ? `<div class="slip"><p><b>${L('What slipped away')}</b>${s[0]}</p><p><b>${L('Try this next time')}</b>${s[1]}</p></div>` : '');
@@ -293,9 +345,9 @@ const Game = (() => {
   async function shop() {
     const v = await ask(top(L('What will you build?')) + `<p>${L('You have <b>{0} coins</b>. {1} of 8 built.', st.coins, st.built.length)}</p><div class="shop">` + SHOP.map(([k, n, c, d]) => { const has = st.built.includes(k); return `<button data-v="${k}" ${has || c > st.coins ? 'disabled' : ''}>${Film.art(k, has || c <= st.coins ? '' : 'quiet')}<strong>${L(n)}</strong><strong>${has ? L('Built') : Lang.count(c, 'coin')}</strong><span>${L(d)}</span></button>`; }).join('') + '</div>', 'wide');
     const it = SHOP.find((s) => s[0] === v);
-    st.coins -= it[2]; st.built.push(v); if (v === 'clock') st.turns++;
+    Sound.fx('coins', 0, 0.12); st.coins -= it[2]; st.built.push(v); if (v === 'clock') st.turns++;
     save(); World.go(v); draw(top(L('{0} is ready', L(it[1])), false) + `<p>${L(it[3])}</p>` + btn('ok', L('Back to the island'), 'go')); await sleep(500);
-    World.build(st.built, v); Sound.good();
+    World.build(st.built, v); Sound.fx('build'); Sound.cheer(st.built.length === 8 ? 'hooray' : '', 0.95);
     if (st.built.length === 8) { World.party(); panel.querySelector('p').textContent = L('That was the last one. The whole town is rebuilt, and everyone is out celebrating. You can keep playing for as long as you like.'); }
     await tap(); hub();
   }
@@ -314,12 +366,14 @@ const Game = (() => {
       <h3>${L('Colors')}</h3>${looks()}<p class="small">${L('The check-up looks the same in both, so results can be compared.')}</p>
       <h3>${L('Reminders')}</h3><p>${L('Your calendar can remind you to play, and tell you when the next check-up opens.')}</p><div class="row">${btn('remind', L('Set a reminder'))}</div>
       <h3>${L('Sound')}</h3><label for="s-vol">${L('Volume')}<input type="range" id="s-vol" min="0.2" max="1" step="0.02" value="${st.vol}"></label><div class="row">${btn('test', L('Play a voice'))}${btn('deaf', L('I hear nothing'))}</div>
+      <label class="tick" for="s-fun"><input type="checkbox" id="s-fun" ${st.fun ? 'checked' : ''}><span>${L('Fun sounds when I press a button or do well')}</span></label><p class="small">${L('Voices and bells stay on without them, because the games need those. The check-up never has fun sounds, so it is the same for everybody.')}</p>
       <label class="tick" for="s-cap"><input type="checkbox" id="s-cap" ${st.captions ? 'checked' : ''}><span>${L('Show spoken words on screen')}</span></label><p class="small">${L('Use this if voices are hard to hear. Stories and names you heard with words on screen are not counted as heard.')}</p>
       ${Voice.has ? `<label class="tick" for="s-speak"><input type="checkbox" id="s-speak" ${st.speak ? 'checked' : ''}><span>${L('Let me answer by speaking')}</span></label><p class="small">${L('Claude’s dictation service turns your voice into text. The game saves only your score, not your words. The Lighthouse check-up always uses taps, so a misheard word cannot lower your result.')}</p>` : `<p class="small">${L('In the evening you can tell a story aloud. This device writes down what you say, and the game counts the details. Everywhere else you answer by tapping.')}</p>`}
       <h3>${L('Family')}</h3>${Family.ticks()}
       <h3>${L('Backup')}</h3><p>${L(WHERE[Store.kind])}</p>${bad ? `<p class="no">${L(!Store.stored ? 'This browser is not letting the game save. Copy a backup code before you close the page.' : 'The last save did not get through. It is kept on this device and will be sent again.')}</p>` : ''}<div class="row">${btn('copy', L('Copy a backup code'))}</div>
       <label for="s-code">${L('Restore from a code')}<textarea id="s-code" spellcheck="false" dir="ltr"></textarea></label><div class="row">${btn('restore', L('Restore'))}${btn('wipe', L('Start over'))}${btn('remove', L('Remove this player'))}</div><p id="s-msg" role="status">${note || ''}</p><p class="small">${L('The English voices were made with Kokoro (Apache 2.0). The Hebrew voices were made with BlueTTS, from the LibriTTS-R recordings (CC BY 4.0).')}</p><p class="small">${L('The faces were made by a computer. None of them is a real person. They come from {0} by Pot and Carstensen (2025), {1}. The background was changed.', '<a href="https://osf.io/vfn5c" target="_blank" rel="noopener">GIRAF</a>', '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>')}</p>`, 'wide');
     $('s-vol').oninput = (e) => { Sound.volume(+e.target.value); save(); };
+    $('s-fun').onchange = (e) => Sound.fun(e.target.checked);
     $('s-cap').onchange = (e) => { st.captions = e.target.checked; save(); };
     if ($('s-speak')) $('s-speak').onchange = (e) => { st.speak = e.target.checked; save(); };
     $('f-share').onchange = $('f-check').onchange = () => { Family.readTicks(); save(); };
@@ -359,7 +413,7 @@ const Game = (() => {
   async function enter(known) {
     Game.where = 'intro'; $('hud').hidden = $('places').hidden = $('tags').hidden = true;
     if (!(known && (await Family.open(known)))) await Family.signIn();
-    save(); setup(); Family.refresh(); try { await Sound.need(); } catch (e) { /* the words then appear without sound */ }
+    save(); setup(); Family.refresh(); Sound.fx('open'); Sound.crowd(); try { await Sound.need(); } catch (e) { /* the words then appear without sound */ }
     if (!st.welcomed) await welcome(); if (!st.asked) await Start.age();
     return hub();
   }

@@ -127,7 +127,7 @@ const Walk = (() => {
     }
     // What slipped away is asked once more. It changes no score.
     for (const it of mix(missed)) { const ok = together ? await withPerson(it, L('Once more')) : await choose(it, L('Once more'), it.all); await show(it, ok ? 1 : ok === null ? null : 0, together, true); }
-    const got = alone + hinted, tip = Plan.tip();
+    const got = alone + hinted, tip = Plan.tip(); Sound.win(got / n, got === n);
     v = await turn(top(L('The end of the walk'), false) + owl(L(got === n ? 'You remembered everything. Well done.' : got * 2 >= n ? 'You remembered most of it. Good work.' : 'That was a hard one today. What slipped away comes back tomorrow.'), 'yay') + `<ul class="gains"><li><span>${L('Without a hint')}</span><b>${L('{0} of {1}', alone, n)}</b></li><li><span>${L('With a hint')}</span><b>${hinted}</b></li>${got ? `<li><span>${L('Coins earned')}</span><b>${Game.ICON.coin}${got}</b></li>` : ''}</ul>${best && best.gap > 1 ? `<p class="yes">${L('Your longest today: “{0}”, after {1}.', best.it.person ? best.it.right : best.it.tale.title, Lang.count(best.gap, 'day'))}</p>` : ''}${together ? `<p>${L('Thank the one who helped you.')}</p>` : tip ? `<h3>${L('For today')}</h3><p><b>${tip[0]}.</b> ${tip[1]}</p>` : ''}` + Plan.ways());
     return Plan.onward(v);
   }

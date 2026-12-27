@@ -23,8 +23,8 @@ const Ten = (() => {
       panel.querySelectorAll('.words button').forEach((b) => { const on = got.has(+b.dataset.v); b.setAttribute('aria-pressed', on); b.disabled = !on && got.size === t.words.length; }); Game.$('w-n').textContent = L('{0} chosen', got.size);
     }
     const { hits, wrong, kept } = C.tenScore(t.words, [...got]), coins = Math.ceil(kept / 2), was = C.tens(st, t.lang), before = was.list.map((x) => x.kept);
-    st.tens.push([today(), t.lang, t.guess, hits, wrong, Math.round((Date.now() - t.at) / 60000)]); st.ten = null; st.coins += coins; st.earned += coins; save(); Sound.good();
-    const now = C.tens(st, t.lang), best = before.length && kept > Math.max(...before), lost = t.words.filter((id) => !got.has(id));
+    st.tens.push([today(), t.lang, t.guess, hits, wrong, Math.round((Date.now() - t.at) / 60000)]); st.ten = null; st.coins += coins; st.earned += coins; save();
+    const now = C.tens(st, t.lang), best = before.length && kept > Math.max(...before), lost = t.words.filter((id) => !got.has(id)); Sound.win(best || kept >= t.guess ? 1 : kept / t.words.length, best);
     const word = kept > t.guess ? L('You expected {0}. Your memory did better than you thought.', t.guess) : kept === t.guess ? L('Exactly what you expected. You know your memory well.') : L('You expected {0}. A list can be harder than it looks, and every try is practice.', t.guess);
     Chart.clear();
     draw(top(L('You kept {0}', Lang.count(kept, 'word')), false) + `${best ? `<p class="yes">${L('Your best so far.')}</p>` : ''}<p class="warm">${word}</p>${wrong ? `<p>${L('You found {0}. You also chose {1} that you had not seen, so this counts as {2}.', hits, Lang.count(wrong, 'word'), kept)}</p>` : ''}${lost.length ? `<p>${L('These slipped away: {0}.', Lang.list(lost.map((id) => said(id, t.lang))))}</p>` : ''}${chart(now)}<ul class="gains"><li><span>${L('Coins earned')}</span><b>${Game.ICON.coin}${coins}</b></li></ul>` + btn('ok', L('Go on'), 'go'), 'wide');

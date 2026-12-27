@@ -1093,4 +1093,11 @@ window.HE_TEXT = {
   'This part was cut off': 'החלק הזה נקטע באמצע',
   'You were away for a moment, or the sound stopped. This part starts again, with new people.': 'יצאתם לרגע, או שהקול נעצר. החלק הזה מתחיל מחדש, עם אנשים חדשים.',
   'It is on the left side of the iPhone. Press it a few times while the bells ring.': 'הוא בצד שמאל של ה־iPhone. לחצו עליו כמה פעמים בזמן שהפעמונים מצלצלים.',
+  // The fun sounds
+  'Fun sounds': 'צלילים שמחים',
+  'Fun sounds are on.': 'הצלילים השמחים פועלים.',
+  'Fun sounds are off. Voices and bells stay on.': 'הצלילים השמחים כבויים. הקולות והפעמונים נשארים.',
+  'Fun sounds when I press a button or do well': 'צלילים שמחים כשלוחצים על כפתור או מצליחים',
+  'Voices and bells stay on without them, because the games need those. The check-up never has fun sounds, so it is the same for everybody.': 'הקולות והפעמונים נשמעים גם בלעדיהם, כי המשחקים צריכים אותם. בבדיקת הזיכרון אין צלילים שמחים, כדי שהיא תהיה זהה לכולם.',
+  'The buttons and the villagers now make fun sounds. Press the music note at the top of a page to switch them off or on.': 'הכפתורים והתושבים משמיעים עכשיו צלילים שמחים. לחצו על תו הנגינה שבראש הדף כדי לכבות או להפעיל אותם.',
 };

@@ -155,7 +155,7 @@ const Plan = (() => {
   function testsView(t) { return Progress.table2(t.rows.filter((r) => r.from !== null), (r) => (r.side === null ? '' : L((r.k === 'ans' ? PACE : SIDE)[r.side + 1]))); }
   async function results() {
     const p = C.lastPlan(st), c = course(p), t = C.tests(st, Lang.code, p), w = C.tens(st, Lang.code), met = c.goals.filter((g) => g.reached).length, up = t.rows.filter((r) => r.side === 1).length, own = w.list.filter((x) => x.day >= p.on && x.day <= p.to).map((x) => x.kept), avg = (l) => Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10;
-    World.party(); Game.Sound.good();
+    World.party(); Game.Sound.win(1, true);
     await ask(top(L('Look what you did'), false) + `${scene('results', 'hero')}<p class="warm">${L('You practiced on {0} between {1} and {2}.', Lang.count(c.done, 'day'), Lang.date(p.on), Lang.date(p.to))} ${met ? L('You reached {0} of your {1} goals.', met, c.goals.length) : L('Every one of those days counts.')}</p>
       <h3>${L('Your goals')}</h3>${aims(c)}${t.ready ? `<h3>${L(t.end ? 'Start test and end test' : 'Your start test')}</h3>${testsView(t)}<p class="small">${L(up ? 'One test can be a little high or low by chance. If the next check-up shows the same, you can trust it more.' : 'Holding steady is a good result too. One test can be a little high or low by chance, so look at several together.')}</p>` : ''}
       ${own.length > 5 ? `<h3>${L('Ten words')}</h3><p>${L('In your first three sessions you kept {0} words on average, and in your last three {1}.', avg(own.slice(0, 3)), avg(own.slice(-3)))}</p>` : ''}` + btn('ok', L('Set my next plan'), 'go'), 'wide');

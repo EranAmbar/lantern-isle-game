@@ -245,15 +245,15 @@ const Play = (() => {
       if (p.mode !== 'both') rec(p.mode === 'heard' ? 'taleHeard' : 'taleRead', hits, t.q.length);
       if (tale) { told = await Tell.score(t, facts, tale); st.coins += told; st.earned += told; }
       st.coins += hits * 3; st.earned += hits * 3; st.pending.shift(); st.lastPlace = '';
-      const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)), g = Levels.add('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100), got.record); save(); g.chime();
+      const got = Family.score('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100)), g = Levels.add('inn', hits / t.q.length, Math.round((hits / t.q.length) * 100), got.record); save(); Sound.win(hits / t.q.length, got.record, g.fresh);
       await ask(top(t.title, false) + g.html + `<ul class="gains"><li><span>${L('Questions answered right')}</span><b>${L('{0} of {1}', hits, t.q.length)}</b></li><li><span>${L('Coins earned')}</span><b>${ICON.coin}${hits * 3 + told}</b></li>${gains(got.lines)}</ul>${got.note ? `<p class="yes">${got.note}</p>` : ''}${gone.length ? Game.slipped([gone.map((x) => `“${x}”`).join(', '), L('Right after a story, tell it to yourself once in your own words, from beginning to end.')]) : ''}` + btn('ok', L('Go on'), 'go')); await Levels.cheer(g);
     }
     if (Ten.pending()) await Ten.recall();
     const rest = Plan.next(), today = rest ? `<div class="slip"><p><b>${L('Still on today’s plan')}</b>${L('{0}. It waits for you in the new day on the island.', rest.title)}</p></div>` : `<p class="yes">${L('Today’s plan is done. Well done.')}</p><p>${Plan.nextDay()}</p>`;
     const morning = 1 + (st.built.includes('library') ? 1 : 0), left = 8 - st.built.length;
     const over = () => ask(`<h2>${L('The end of day {0}', st.day)}</h2><ul class="gains"><li><span>${L('Coins earned today')}</span><b>${ICON.coin}${st.earned}</b></li><li><span>${L('Coins saved')}</span><b>${ICON.coin}${st.coins}</b></li>${st.shone ? `<li><span>${L('Lanterns lit today')}</span><b>${st.shone}</b></li>` : ''}${gains([[L('Points today'), Lang.number(C.dayPoints(st.pts[C.dayKey(new Date())] || []))]])}</ul><p>${left ? L('Buildings still to go: {0}.', left) : L('The whole town is rebuilt.')} ${rest ? L('Your island is saved.') : L('This is a good place to stop for today. Your island is saved.')}</p>${today}${Family.standing() ? `<p class="yes">${Family.standing()}</p>` : ''}<div class="stackup">${btn('next', `${L('Start day {0}', st.day + 1)}<span>${st.built.includes('orchard') ? L('You get {0} and 8 coins from the orchard.', Lang.count(morning, 'note')) : L('You get {0}.', Lang.count(morning, 'note'))}</span>`, 'go')}${st.reminded ? '' : btn('remind', `${L('Remind me to play')}<span>${L('Your own calendar rings at a time you choose.')}</span>`)}</div>`);
-    let v; while ((v = await over()) === 'remind') await Remind.show();
-    if (v === 'next') dawn();
+    if (!rest) Sound.win(1); let v; while ((v = await over()) === 'remind') await Remind.show();
+    if (v === 'next') { dawn(); Sound.fx('open', 0, 0.2); }
     Game.hub();
   }
   function dawn() {

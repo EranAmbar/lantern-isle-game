@@ -467,8 +467,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
    when pressed, cards lie on the page, bars are round. The check-up (#check) keeps its plain look on purpose. */
 :root { --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-io: cubic-bezier(.77, 0, .175, 1); }
 .sign { display: inline-block; flex: none; width: 1.4em; height: 1.4em; background: var(--s) center / contain no-repeat; text-decoration: none; }
-.s-tick { --s: url(art/tick.webp); } .s-coin { --s: url(art/coin.webp); } .s-note { --s: url(art/note.webp); } .s-sun { --s: url(art/sun.webp); } .s-ear { --s: url(art/ear.webp); } .s-mic { --s: url(art/mic.webp); } .s-lantern { --s: url(art/lamp-cyan.webp); } .s-ring { --s: url(art/ring.webp); }
-.bright .s-tick { --s: url(art/tick-b.webp); } .bright .s-coin { --s: url(art/coin-b.webp); } .bright .s-note { --s: url(art/note-b.webp); } .bright .s-sun { --s: url(art/sun-b.webp); } .bright .s-ear { --s: url(art/ear-b.webp); } .bright .s-mic { --s: url(art/mic-b.webp); } .bright .s-lantern { --s: url(art/lamp-cyan-b.webp); } .bright .s-ring { --s: url(art/ring-b.webp); }
+.s-tick { --s: url(art/tick.webp); } .s-coin { --s: url(art/coin.webp); } .s-note { --s: url(art/note.webp); } .s-sun { --s: url(art/sun.webp); } .s-ear { --s: url(art/ear.webp); } .s-mic { --s: url(art/mic.webp); } .s-lantern { --s: url(art/lamp-cyan.webp); } .s-ring { --s: url(art/ring.webp); } .s-tune { --s: url(art/tune.webp); }
+.bright .s-tick { --s: url(art/tick-b.webp); } .bright .s-coin { --s: url(art/coin-b.webp); } .bright .s-note { --s: url(art/note-b.webp); } .bright .s-sun { --s: url(art/sun-b.webp); } .bright .s-ear { --s: url(art/ear-b.webp); } .bright .s-mic { --s: url(art/mic-b.webp); } .bright .s-lantern { --s: url(art/lamp-cyan-b.webp); } .bright .s-ring { --s: url(art/ring-b.webp); } .bright .s-tune { --s: url(art/tune-b.webp); }
 /* The loudspeaker sends out waves */
 .s-ear { position: relative; } .s-ear::after { content: ""; position: absolute; inset: 0; background: url(art/waves.webp) center / contain no-repeat; animation: waves 1.3s ease-in-out infinite alternate; } .bright .s-ear::after { background-image: url(art/waves-b.webp); } @keyframes waves { from { opacity: .25; } to { opacity: 1; } }
 /* Where people read from right to left, the loudspeaker stands on the right and calls to the left */
@@ -556,3 +556,12 @@ button[aria-pressed=true]:not(.link) { --lip: var(--cyan) !important; }
 
 /* Fewer movements for those who ask their device for that: pictures stand still, and pages are simply there */
 @media (prefers-reduced-motion: reduce) { .point, .lamp, .lamp::before, .lamp::after, .art, .sign, .sign::after, #panel[data-new], #panel[data-new] *, #places .lead .nextup, #tour .card2, .card3 { animation: none !important; } .lamp.new::after { opacity: 0; } .ln, .ball, .fill, :is(.way, .rail, .bar) i { transition: none; } }
+/* The note that switches the fun sounds. Off, it is grey with a line across it. It dances for a moment when it is switched on. */
+.top h2 { flex: 1; min-width: 0; } .top .link { margin-inline-end: 0; } .top .link.fun { margin-inline-end: -8px; }
+button.fun { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; } button.fun .sign { width: 32px; height: 32px; }
+button.fun::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 5px; margin: -2.5px 0 0 -20px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2.5px var(--panel); rotate: 45deg; scale: 0 1; opacity: 0; transition: scale .22s var(--ease-out), opacity .12s; }
+button.fun[aria-pressed=false] .sign { filter: grayscale(1); opacity: .62; } button.fun[aria-pressed=false]::after { scale: 1 1; opacity: 1; }
+#told { position: fixed; z-index: 60; top: 12px; margin: 0 auto; width: fit-content; padding: 14px 20px; border-radius: 16px; background: var(--panel); color: var(--ink); border: 2.5px solid var(--cyan); font-size: 19px; font-weight: 600; text-align: center; box-shadow: 0 10px 26px -6px #000a; opacity: 0; visibility: hidden; translate: 0 -14px; transition: opacity .2s, translate .25s var(--ease-out), visibility 0s .25s; pointer-events: none; }
+#told.on { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+.tuned { display: flex; align-items: center; gap: 12px; } .tuned .sign { width: 38px; height: 38px; }
+@media (prefers-reduced-motion: reduce) { #told { translate: 0 0; transition: none; } button.fun::after { transition: none; } }

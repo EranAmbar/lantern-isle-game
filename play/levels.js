@@ -41,7 +41,7 @@ const Levels = (() => {
     if (up) st.coins += GIFT; st.shone = (st.shone || 0) + g.more;
     const shown = up ? { level: g.before.level, lit: C.STRING } : g.after, fresh = up ? C.STRING - g.before.lit : g.more;
     const html = `<p class="warm">${text}</p><div class="glow has">${Film.art(kind)}<p><b>${L('{0}, level {1}', title(kind), shown.level)}</b><span>${L('You lit {0}.', Lang.count(g.more, 'lantern'))} ${up ? '' : toNext(g.after)}</span></p>${row(shown.lit, fresh)}</div>`;
-    return { html, up: up ? g.after : null, kind, chime() { for (let i = 0; i < fresh; i++) Sound.tone(440 + 110 * i, 0.5, 0.1, 0.5 + i * 0.35); } };
+    return { html, up: up ? g.after : null, kind, fresh };
   }
 
   // A new level: lanterns rise from behind the page into the sky, never over the words, and a neighbor is glad with you.
@@ -52,7 +52,7 @@ const Levels = (() => {
   }
   async function cheer(r) {
     if (!r || !r.up) return; const who = st.met.length ? C.shuffle(st.met)[0] : 'Dora', n = r.up.level; World.party();
-    [392, 494, 587, 784].forEach((f, i) => Sound.tone(f, 0.9, 0.16, 0.05 + i * 0.16));
+    Sound.fx('level', 0, 0.1); Sound.cheer('hooray', 0.8);
     const page = ask(top(L('Level {0}: {1}', n, name(n)), false) + Film.face(who) + `<p class="warm">${L('{0} has reached a new level, thanks to you.', title(r.kind))}</p><p>${L('A gift for the town: {0}.', Lang.count(GIFT, 'coin'))} ${r.up.lit ? '' : L('The next five lanterns are waiting for you.')}</p>${row(r.up.lit, r.up.lit)}` + btn('ok', L('Wonderful'), 'go')); rise(); await page;
     document.querySelectorAll('.sky').forEach((x) => x.remove());
   }

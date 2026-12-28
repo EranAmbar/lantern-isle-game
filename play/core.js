@@ -578,6 +578,11 @@
       const day = addDays(today, i), [y, m, d] = day.split('-').map(Number); if (!on || on.includes(new Date(y, m - 1, d).getDay())) return day;
     }
   }
+  // The times to offer after a day of practice: the half hour the player came at today, and a morning or an evening one that is not close to it.
+  function moments(clock) {
+    const [h, m] = clock.split(':').map(Number), same = two(h) + ':' + (m < 30 ? '00' : '30'), at = h * 60 + (m < 30 ? 0 : 30);
+    return [['same', same]].concat([['morning', '09:00', 540], ['evening', '18:00', 1080]].filter((x) => Math.abs(x[2] - at) >= 120).map((x) => x.slice(0, 2)));
+  }
   const rule = (e) => (e.once ? '' : e.on ? 'RRULE:FREQ=WEEKLY;BYDAY=' + e.on.map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',') : 'RRULE:FREQ=DAILY');
   // Without a time zone, so it rings at that hour wherever the phone is.
   const span = (e) => {
@@ -597,7 +602,7 @@
 
   const Core = { GOODS, PLACES, rng, shuffle, digits, path, staircase, meanSpan, positionScore, holdTime, median, dayKey, addDays,
     schedule, baseline, verdicts, sameFaces, strangers, MEASURES, greet, cardGame, orders, pay, UNSURE, addCoins, level, STRING, lanterns, levelOf, glowFrom, shine, pack, unpack,
-    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, usual, inAge, ageNow, GOALS, skill, needs, ahead, weekDone, ends, lastPlan, planOn, planEnd, checks, course, tests, tenWords, tenScore, tens, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, calendar, googleLink };
+    heardName, heardOrder, heardUnsure, heardFacts, mine, TOP, RECORD, EACH, weekOf, pointsFor, dayPoints, weekPoints, addResult, card, champions, KINDS, ranking, merge, shorten, GAPS, plant, due, recall, stays, months, gives, AGES, NORM, usual, inAge, ageNow, GOALS, skill, needs, ahead, weekDone, ends, lastPlan, planOn, planEnd, checks, course, tests, tenWords, tenScore, tens, lately, LOOKS, quick, opened, upgrade, rescue, daily, tips, telling, firstDay, moments, calendar, googleLink };
   root.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

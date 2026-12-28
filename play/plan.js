@@ -62,6 +62,8 @@ const Plan = (() => {
     if (id === 'goals') return Game.run(async () => { await wizard(); return show(); }); if (id === 'results') return Game.run(async () => { await results(); return show(); }); if (id === 'build') return Game.run(Game.shop);
     return Game.visit(id);
   }
+  // Whether the player practiced today and nothing on today's list is left
+  const finished = () => { const s = state(); return !next(s) && !resting(s) && (s.ahead.did.length > 0 || st.sessions.some((x) => x.date === s.t)); };
   // The end of any page: straight on to the next step, or back to the island.
   function ways() {
     const n = st.turns > 0 ? next() : null; if (n) return `<div class="stackup">${btn('on', `${L('Next: {0}', n.title)}<span>${n.why || n.text}</span>`, 'go')}${btn('ok', L('Back to the island'))}</div>`;
@@ -72,9 +74,9 @@ const Plan = (() => {
   function lead() {
     const s = state(), n = next(s), rest = resting(s), all = steps(s).filter((x) => !x.extra), far = all.filter((x) => x.done).length, soon = coming(s, 1)[0];
     const mine = (note, dots, cls) => btn('', `<b>${L('My plan')}</b>${note ? `<small>${note}</small>` : ''}${dots ? `<span class="track" aria-hidden="true">${all.map((x) => `<i class="${x.done ? 'on' : n && x.id === n.id ? 'now' : ''}"></i>`).join('')}</span>` : ''}`, 'mine ' + (cls || ''), 'data-plan');
-    if (!n) return { id: '', html: `<div class="lead"><button class="nextup done" data-plan><i>${CHECK}</i><span><b>${L('Today’s plan is done')}</b><small>${soon ? L('Next practice day: {0}.', Lang.full(soon.day)) : ''} ${L('You can still play.')}</small></span></button>${mine('', true)}</div>` };
+    if (!n) return { id: '', html: `<div class="lead"><button class="nextup done" data-plan><i>${CHECK}</i><span><b>${L('Today’s plan is done')}</b><small>${soon ? L('Next practice day: {0}.', Lang.full(soon.day)) : ''} ${L('You can still play.')}</small></span></button>${mine('', true)}${Remind.tile()}</div>` };
     const spot = Game.SPOTS.some((x) => x[0] === n.id);
-    return { id: n.id, html: `<div class="lead">${ARROW}<button class="nextup go" data-next="${n.id}" ${spot ? `data-go="${n.id}"` : ''}>${scene(n.art || n.id)}<span><b>${L('Next: {0}', n.title)}</b><small>${n.text}</small></span></button>${mine(rest ? L('A rest day.') + ' ' + L('You can still play.') : L('Step {0} of {1} today', far + 1, all.length), !rest, rest ? 'rest' : '')}</div>` };
+    return { id: n.id, html: `<div class="lead">${ARROW}<button class="nextup go" data-next="${n.id}" ${spot ? `data-go="${n.id}"` : ''}>${scene(n.art || n.id)}<span><b>${L('Next: {0}', n.title)}</b><small>${n.text}</small></span></button>${mine(rest ? `${L('A rest day.')} <span class="more">${L('You can still play.')}</span>` : L('Step {0} of {1} today', far + 1, all.length), !rest, rest ? 'rest' : '')}${Remind.tile()}</div>` };
   }
 
   // ---------- The days to come ----------
@@ -203,6 +205,6 @@ const Plan = (() => {
     box.textContent = t || bad; b.disabled = !Tips.sample; b.textContent = L('Ask again'); if (t) when.textContent = L('Written by Claude on {0}. It can be wrong, and it is not medical advice.', Lang.date(st.advice.date));
   }
 
-  return { show, steps, next, go, ways, onward, lead, nextDay, resting, wizard, results, days, amount, tip, link, GOAL, ARROW, SIDE_ARROW, CHECK, scene,
+  return { show, steps, next, finished, go, ways, onward, lead, nextDay, resting, wizard, results, days, amount, tip, link, GOAL, ARROW, SIDE_ARROW, CHECK, scene,
     async init() { try { Tips.sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { Tips.sample = null; } } };
 })();

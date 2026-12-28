@@ -270,6 +270,7 @@ const Game = (() => {
   }
   function hub(msg) {
     return run(async () => {
+      if (Remind.due()) { await Remind.offer(); return hub(); }
       if (st.turns <= 0) return Play.evening();
       // Once a day, and after the first look around, the plan comes before the island.
       const today = C.dayKey(new Date()); if (st.toured && st.greet !== today) return Plan.show();
@@ -277,7 +278,7 @@ const Game = (() => {
       World.sleep(false); World.go('hub'); World.time(1 - st.turns / maxTurns());
       const all = maxTurns(), lead = Plan.lead();
       $('hud').hidden = false;
-      $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span id="b-suns" role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button></div>`;
+      $('hud').innerHTML = `<span>${L('Day {0}', st.day)}</span><span title="${L('Coins')}" aria-label="${Lang.count(st.coins, 'coin')}" role="img">${ICON.coin}${st.coins}</span><span title="${L('Notes you can write')}" aria-label="${L('Notes you can write')}: ${st.notes}" role="img">${ICON.note}${st.notes}</span><span id="b-suns" role="img" aria-label="${L('{0} of {1} turns of daylight left', st.turns, all)}">${Array.from({ length: all }, (_, i) => `<i class="${i < st.turns ? '' : 'off'}">${ICON.sun}</i>`).join('')}</span><div><button id="b-build">${L('Build')}</button><button id="b-fam">${L('Family')}</button><button id="b-prog">${L('Progress')}</button><button id="b-set">${L('Settings')}</button><button id="b-bell" data-bell>${L('Reminders')}</button></div>`;
       $('b-build').onclick = () => run(shop); $('b-fam').onclick = () => run(Family.board); $('b-prog').onclick = () => run(() => Progress.show()); $('b-set').onclick = () => run(settings);
       const open = SPOTS.filter(([k]) => C.opened(st, k)), slim = innerWidth <= 760 || innerHeight <= 520 || !World.ok;
       const one = ([k, n, sub]) => { const no = why(k), p = plan(), next = !slim && lead.id === k; return `<button data-go="${k}" class="${next ? 'next' : ''}" ${no ? 'disabled' : ''}>${L(n)}<small>${L(no || sub)}</small>${no || k === 'light' ? '' : Levels.small(k)}${next ? `<span class="badge">${L('Next')}</span>` : ''}${!no && st.double.includes(k) ? `<span class="badge">${ICON.coin}${L('Pays double')}</span>` : k === 'light' && p.open ? `<span class="badge">${p.kind === 'baseline' ? L('Baseline {0} of 3', p.n) : L('Check-up ready')}</span>` : ''}</button>`; };
@@ -287,7 +288,7 @@ const Game = (() => {
       // step go. Only if that is not enough can the list be moved, because its edge would cut off the arrow.
       if (slim) { const list = $('places'), room = () => innerHeight - $('hud').offsetHeight - list.offsetHeight; list.className = ''; [['tight', 62], ['low', 58], ['brief', 32], ['roll', 32]].forEach(([c, px]) => { if (room() < px) list.classList.add(c); }); } else $('places').className = '';
       for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => visit(b.dataset.go);
-      document.querySelectorAll('[data-plan]').forEach((b) => { b.onclick = () => run(Plan.show); }); const nx = document.querySelector('[data-next]'); if (nx) nx.onclick = () => Plan.go(nx.dataset.next);
+      document.querySelectorAll('[data-plan]').forEach((b) => { b.onclick = () => run(Plan.show); }); document.querySelectorAll('[data-bell]').forEach((b) => { b.onclick = () => run(async () => { await Remind.show(); return hub(); }); }); const nx = document.querySelector('[data-next]'); if (nx) nx.onclick = () => Plan.go(nx.dataset.next);
       World.mark(Object.fromEntries(open.filter(([k]) => !why(k)).map(([k]) => [k, k === lead.id ? 2 : 1])));
       aim(); place();
       if (!st.toured) { await Start.tour(); return hub(); }

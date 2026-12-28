@@ -37,6 +37,8 @@ const Lang = (() => {
     date(key, short) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: short ? 'short' : 'long', day: 'numeric' }); },
     // "Monday, December 28", the name of a day of the week (0 is Sunday), and "Monday, Wednesday, and Friday".
     full(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' }); },
+    // "9:00 AM" from "09:00"
+    clock(time) { const [h, m] = time.split(':').map(Number); return new Date(2023, 0, 1, h, m).toLocaleTimeString(X.he ? 'he-IL' : 'en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0'); },
     dow: (d) => new Date(2023, 0, 1 + d).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { weekday: 'long' }),
     list: (l) => new Intl.ListFormat(X.he ? 'he' : 'en-US', { type: 'conjunction' }).format(l),
     month(key) { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(X.he ? 'he-IL' : 'en-US', { month: 'short' }); },
